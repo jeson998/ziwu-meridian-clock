@@ -2,99 +2,70 @@
 
 <img src="docs/logo.svg" width="128" alt="logo"/>
 
-# Ziwu Meridian Clock · 子午流注·经络全息钟
+# Ziwu Meridian Clock · 子午流注·全息经络仪
 
-**A 3D live wallpaper for Windows: a holographic human body whose 12 meridians light up through the 12 traditional Chinese double-hours, on Beijing time.**
+**An ultra-light Rust desktop app, floating widget, and 3D live wallpaper for Windows — featuring an Oriental Jade holographic human body, 3 curated themes, and 67 interactive 3D acupoints.**
 
-[![Release](https://img.shields.io/github/v/release/jeson998/ziwu-meridian-clock?style=flat-square&color=f5b942)](https://github.com/jeson998/ziwu-meridian-clock/releases/latest)
-[![Downloads](https://img.shields.io/github/downloads/jeson998/ziwu-meridian-clock/total?style=flat-square&color=4cc2ff)](https://github.com/jeson998/ziwu-meridian-clock/releases)
-[![License: MIT](https://img.shields.io/badge/license-MIT-7b61ff?style=flat-square)](LICENSE)
+[![Release](https://img.shields.io/github/v/release/jeson998/ziwu-meridian-clock?style=flat-square&color=e8c373)](https://github.com/jeson998/ziwu-meridian-clock/releases/latest)
+[![License: MIT](https://img.shields.io/badge/license-MIT-52bfa8?style=flat-square)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078d4?style=flat-square&logo=windows)](#install)
-[![.NET 8](https://img.shields.io/badge/.NET-8.0-512bd4?style=flat-square&logo=dotnet)](https://dotnet.microsoft.com/)
+[![Rust](https://img.shields.io/badge/Rust-Native%20Host-dea584?style=flat-square&logo=rust)](src-tauri/Cargo.toml)
 [![three.js](https://img.shields.io/badge/three.js-r160-000000?style=flat-square&logo=threedotjs)](https://threejs.org/)
 
-[简体中文](README.md) · **English**
-
-<img src="docs/demo.gif" width="960" alt="demo"/>
+[简体中文](README.md) · **English** · [v0.1 Archive (.NET 8)](https://github.com/jeson998/ziwu-meridian-clock/tree/archive/v0.1)
 
 </div>
 
-## Features
+## Screenshots (v0.2.0)
 
-- **Holographic 3D body** that rotates slowly through 360°: 90, 60 or 30 s per turn, or stopped facing front.
-- **12 meridians as 3D tubes** that follow textbook pathways. Each has its own colour and is mirrored left and right.
-- **The active meridian glows gold**, with particles flowing in its correct direction. When the body turns away, the hidden parts show through as a depth-aware x-ray.
-- **Particle star-ring dial** of about 32k GPU particles. The current time is a golden comet and the seconds are a cyan spark.
-- **Glassmorphism info panel** showing Beijing time, the active meridian, its start and end acupoints, the progress through the double-hour, a key principle, 3 do's, 2 food tips and 3 don'ts (each with a short reason), and an acupoint on the ruling meridian (v1.1.0, panel widened to 340px).
-- **Real wallpaper layer**: the page is embedded behind the desktop icons using the WorkerW method, including on Win11 24H2. It recovers automatically after Explorer restarts, display changes, or sleep.
-- **Light on resources**: it pauses while a fullscreen app is in front and slows down on battery. There are 3 quality levels plus a safe mode.
-- **Fully offline**: a single self-contained exe; no separate .NET install is needed.
-
-## Screenshots
-
-| Front | 45° | Side | Back (x-ray) |
-|:--:|:--:|:--:|:--:|
-| <img src="docs/images/rot_0.jpg"/> | <img src="docs/images/rot_45.jpg"/> | <img src="docs/images/rot_90.jpg"/> | <img src="docs/images/rot_180.jpg"/> |
-
-### Info panel (new in v1.1.0)
-
-| 08:00 · Stomach | 23:30 · Gallbladder |
+| Celadon Jade & Gold (App) | Xuan-Paper Ink (App) |
 |:--:|:--:|
-| <img src="docs/images/panel_0800.jpg" width="280"/> | <img src="docs/images/panel_2330.jpg" width="280"/> |
+| <img src="docs/images/v020_theme_jade_app.png" alt="Jade App"/> | <img src="docs/images/v020_theme_ink_app.png" alt="Ink App"/> |
+| **PC6 Neiguan 3D Macro Acupoint Zoom** | **Polar Aurora Floating Widget** |
+| <img src="docs/images/v020_acupoint_zoom.png" alt="Acupoint Zoom"/> | <img src="docs/images/v020_widget_aurora.png" width="320" alt="Aurora Widget"/> |
 
-## What's new in v1.1.0
+## Highlights in v0.2.0
 
-- The do's and don'ts for all 12 double-hours have been rewritten. Nothing repeats between periods, and every item relates to the ruling meridian.
-- New panel sections: a **key principle**, **3 do's**, **2 food tips** and **3 don'ts**, each with a short reason, plus a **health acupoint** that lies on the ruling meridian.
-- A disclaimer line at the bottom of the panel. The panel is wider, 340px instead of 288px.
+- **Ultra-light Rust Native Host (96% smaller)**: Built with Tauri's core crates (`tao`, `wry`, `tray-icon`, `global-hotkey`, `windows`, `webview2-com`). The standalone `ZiwuMeridianClock.exe` is just **1.06 MB** (`win-x64.zip` **2.44 MB**, down from 60.50 MB in v0.1) with zero .NET runtime required.
+- **Three Window Forms in One**:
+  - **Interactive App Window (default)**: Win11 native rounded corners & dark title bar, remembers window bounds, minimizes to tray on close.
+  - **Desktop Floating Widget (`420×480`)**: Frameless rounded widget with drag handle and optional Always-on-Top.
+  - **Live Wallpaper Layer**: Supports both classic `WorkerW` and Win11 24H2+ `Progman` child architecture (with Z-order watchdog) plus click-through bottom-most fallback.
+- **Global Hotkey & Zero-Idle Guard**:
+  - Press `Ctrl + Alt + Z` anywhere to summon or hide the interactive window; single-instance launch wakes the running window.
+  - Automatically halts `requestAnimationFrame` and invokes `ICoreWebView2_3::TrySuspend()` when minimized, locked, covered by fullscreen apps, or >92% occluded — achieving **0% CPU / 0% GPU** in the background. Automatically suspends the wallpaper layer while the app window is open.
+- **Three Curated Oriental Themes**:
+  - **Celadon Jade & Gold (`jade`, default)**: Subsurface-scattering nephrite jade body + molten gold meridian pulse + dual-layer astrolabe floor.
+  - **Xuan-Paper Ink (`ink`)**: Fibrous charcoal xuan-paper ground + porcelain ink-wash body + cinnabar vermilion active meridian.
+  - **Polar Aurora (`aurora`)**: Deep starfield + glacial crystal body + ionized cyan-teal energy stream.
+- **Interactive 3D Orbit & 67-Acupoint Macro Zoom**:
+  - Smooth 360° inertial drag orbit, scroll zoom, double-click reset, clickable 12-shichen dial nodes & meridian legend.
+  - Pick acupoints directly on the 3D body (`<18px` front-first hit detection) or search 67 documented acupoints (`web/data/acupoints.json`) to trigger cubic-damped macro camera zoom, pulsing reticle, 3D floating leader callout, and detailed location / benefit / acupressure guide.
+- **Four Core WebGL Performance Optimizations**: Pooled 12-meridian geometry (0 GPU leaks), offscreen nebula baking (`nebula-baker.js`), adaptive dirty-FPS (60 FPS interactive → 24/15 FPS idle), and 1Hz DOM throttling.
 
 ## Install
 
-1. Download `ZiwuMeridianClock-v1.1.0-win-x64.zip` from [Releases](https://github.com/jeson998/ziwu-meridian-clock/releases/latest).
-2. Unzip all of it (keep `web\` next to the exe) and run `ZiwuMeridianClock.exe`.
-3. Requirements:
-   - Windows 10 1809+ or Windows 11, 64-bit;
-   - the [WebView2 Runtime](https://go.microsoft.com/fwlink/p/?LinkId=2124703), which is preinstalled on most systems;
-   - a WebGL2-capable GPU.
+1. Download `ZiwuMeridianClock-v0.2.0-win-x64.zip` (~2.44 MB) from [Releases](https://github.com/jeson998/ziwu-meridian-clock/releases/latest).
+2. Extract all files (keep `web\` next to `ZiwuMeridianClock.exe`) and launch.
+3. Requires Windows 10 1809+ / Windows 11 (x64), system WebView2 Runtime, and a WebGL2 GPU.
 
-> The exe is not code-signed. If SmartScreen appears, click **More info → Run anyway**. You can check the download against `SHA256SUMS.txt`.
+**Lively Wallpaper**: Drag `ZiwuMeridianClock-v0.2.0-web.zip` into Lively. `LivelyProperties.json` lets you customize theme, performance tier, and rotation speed natively.
 
-Right-click the tray icon to show or hide the wallpaper and to set autostart, quality, rotation speed, multi-monitor, display mode and safe mode.
-**Lively Wallpaper** alternative: import `web/index.html` or the `-web.zip`.
+## Build from Source
 
-## The 12 double-hours
-
-| Double-hour | Beijing time | Meridian | Direction |
-|:--:|:--:|:--:|:--:|
-| 子 | 23:00–01:00 | GB | Head → Foot |
-| 丑 | 01:00–03:00 | LR | Foot → Abdomen/Chest |
-| 寅 | 03:00–05:00 | LU | Chest → Hand |
-| 卯 | 05:00–07:00 | LI | Hand → Head |
-| 辰 | 07:00–09:00 | ST | Head → Foot |
-| 巳 | 09:00–11:00 | SP | Foot → Abdomen/Chest |
-| 午 | 11:00–13:00 | HT | Chest → Hand |
-| 未 | 13:00–15:00 | SI | Hand → Head |
-| 申 | 15:00–17:00 | BL | Head → Foot |
-| 酉 | 17:00–19:00 | KI | Foot → Abdomen/Chest |
-| 戌 | 19:00–21:00 | PC | Chest → Hand |
-| 亥 | 21:00–23:00 | TE | Hand → Head |
-
-## Build from source
-
-```bash
-scripts/build.sh        # Linux/macOS cross-build (.NET 8 SDK)
-```
 ```powershell
-.\scripts\build.ps1     # Windows
+.\scripts\build.ps1     # Windows (Rust MSVC toolchain)
 ```
 
-To preview only the web part, run `cd web && python -m http.server 8765` and open `http://127.0.0.1:8765/index.html?preview=1`.
-See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how it works.
+For quick static web preview (zero bundler needed):
+```bash
+cd web && python -m http.server 8765
+# Open http://127.0.0.1:8765/index.html?mode=app&theme=jade
+```
 
-## Disclaimer
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for architecture details.
 
-The meridian and health content is based on Traditional Chinese Medicine theory. It is provided for cultural and educational purposes only and **is not medical advice**.
+## Disclaimer & License
 
-## License
-
-[MIT](LICENSE) © 2026 jeson998. For third-party assets (three.js MIT, MakeHuman CC0 mesh, Noto fonts OFL 1.1, WebView2 SDK), see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+TCM meridian and acupoint information is provided for cultural and educational purposes only and **is not medical advice**.
+[MIT License](LICENSE) © 2026 jeson998. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

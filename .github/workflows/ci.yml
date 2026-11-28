@@ -14,28 +14,55 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
+      - uses: dtolnay/rust-toolchain@stable
         with:
-          dotnet-version: '8.0.x'
-      - name: Restore
-        run: dotnet restore src/ZiwuMeridianClock/ZiwuMeridianClock.csproj -r win-x64
-      - name: Build
-        run: dotnet build src/ZiwuMeridianClock/ZiwuMeridianClock.csproj -c Release -r win-x64 --no-restore
-      - name: Publish (single-file smoke test)
-        run: dotnet publish src/ZiwuMeridianClock/ZiwuMeridianClock.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -o publish
-      - name: Check web assets
+          targets: x86_64-pc-windows-msvc
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - name: Check web assets & data integrity
         shell: pwsh
         run: |
-          foreach ($f in 'web/index.html','web/meridians.js','web/lib/three.module.js','web/models/body.bin','web/models/meridians3d.json') {
+          $required = @(
+            'web/index.html',
+            'web/css/style.css',
+            'web/js/main.js',
+            'web/js/themes.js',
+            'web/js/nebula-baker.js',
+            'web/js/body-renderer.js',
+            'web/js/dial-renderer.js',
+            'web/js/camera-controller.js',
+            'web/js/acupoint-picker.js',
+            'web/js/ui-controller.js',
+            'web/data/ziwu-data.json',
+            'web/data/acupoints.json',
+            'web/LivelyInfo.json',
+            'web/LivelyProperties.json',
+            'web/lib/three.module.js',
+            'web/models/body.bin',
+            'web/models/body.json',
+            'web/models/meridians3d.json'
+          )
+          foreach ($f in $required) {
             if (-not (Test-Path $f)) { throw "missing $f" }
           }
+          $ziwu = Get-Content 'web/data/ziwu-data.json' -Raw | ConvertFrom-Json
+          $acu  = Get-Content 'web/data/acupoints.json' -Raw | ConvertFrom-Json
+          if ($ziwu.order.Count -ne 12) { throw "expected 12 meridians" }
+          if ($acu.Count -lt 48) { throw "expected >=48 acupoints, got $($acu.Count)" }
+          Write-Host "Validated $($required.Count) web assets, 12 meridians, $($acu.Count) acupoints."
+      - name: Build & package Windows Release (Rust)
+        shell: pwsh
+        run: ./scripts/build.ps1
+      - name: Verify release artifacts
+        shell: pwsh
+        run: |
+          Get-ChildItem dist
+          if (-not (Test-Path dist/SHA256SUMS.txt)) { throw "missing SHA256SUMS.txt" }
 
-  cross-build-linux:
+  verify-web-linux:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: '8.0.x'
-      - name: Cross-build with scripts/build.sh
+      - name: Validate & package web bundle
         run: bash scripts/build.sh

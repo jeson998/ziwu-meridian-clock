@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Existing tag to (re)build, e.g. v1.0.0'
+        description: 'Existing tag to (re)build, e.g. v0.2.0'
         required: true
 
 permissions:
@@ -21,16 +21,19 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ env.TAG }}
-      - uses: actions/setup-dotnet@v4
+      - uses: dtolnay/rust-toolchain@stable
         with:
-          dotnet-version: '8.0.x'
+          targets: x86_64-pc-windows-msvc
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
       - name: Resolve version
         id: ver
         shell: pwsh
         run: |
           $v = $env:TAG.TrimStart('v')
           "version=$v" >> $env:GITHUB_OUTPUT
-      - name: Build & package
+      - name: Build & package (Rust Release)
         shell: pwsh
         run: ./scripts/build.ps1 -Version ${{ steps.ver.outputs.version }}
       - name: Release notes
@@ -38,7 +41,6 @@ jobs:
         run: |
           $notes = "docs/release-notes/RELEASE_NOTES_$env:TAG.md"
           if (-not (Test-Path $notes)) { "See [CHANGELOG.md](https://github.com/${{ github.repository }}/blob/main/CHANGELOG.md)." | Set-Content notes.md } else { Copy-Item $notes notes.md }
-      # 若该版本的 Release 已经手动发布并带有资产，则只做构建验证，不重复上传、不覆盖说明
       - name: Check existing release
         id: exist
         shell: pwsh
@@ -57,7 +59,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ env.TAG }}
-          name: 子午流注·经络全息钟 ${{ env.TAG }}
+          name: 子午流注·全息经络仪 ${{ env.TAG }}
           body_path: notes.md
           files: |
             dist/ZiwuMeridianClock-v${{ steps.ver.outputs.version }}-win-x64.zip

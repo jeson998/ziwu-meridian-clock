@@ -1,0 +1,25 @@
+{
+  "theme": {
+    "type": "dropdown",
+    "value": 0,
+    "text": "主题风格 / Theme",
+    "items": ["玄金琉璃 (Jade)", "宣纸水墨 (Ink)", "极光星枢 (Aurora)"]
+  },
+  "perf": {
+    "type": "dropdown",
+    "value": 1,
+    "text": "性能档位 / Performance",
+    "items": ["丝滑高帧 (High)", "智能均衡 (Balanced)", "极致省电 (Eco)"]
+  },
+  "spin": {
+    "type": "dropdown",
+    "value": 1,
+    "text": "旋转速度 / Rotation Speed",
+    "items": ["慢速 90 秒/圈", "标准 60 秒/圈", "轻快 30 秒/圈", "停止（正面）"]
+  },
+  "safeMode": {
+    "type": "checkbox",
+    "value": false,
+    "text": "安全模式（关闭 Bloom 与 AO，排查闪烁）"
+  }
+}

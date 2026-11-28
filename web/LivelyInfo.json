@@ -1,13 +1,13 @@
 {
-  "AppVersion": "1.1.0.0",
-  "Title": "子午流注·经络全息钟",
-  "Desc": "全息人体十二经络 + 粒子星环十二时辰钟（北京时间）",
+  "AppVersion": "0.2.0.0",
+  "Title": "子午流注·全息经络仪",
+  "Desc": "东方琉璃三主题全息人体十二经络 + 粒子星环十二时辰钟（北京时间 · 支持 Lively 自定义属性）",
   "Author": "jeson998",
   "License": "MIT",
   "Contact": "https://github.com/jeson998/ziwu-meridian-clock",
   "Type": 1,
   "FileName": "index.html",
-  "Arguments": null,
+  "Arguments": "--mode=wallpaper",
   "IsAbsolutePath": false,
   "Thumbnail": "preview.png",
   "Preview": "preview.png"
