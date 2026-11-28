@@ -12,12 +12,14 @@ import { BodyRenderer } from "./body-renderer.js";
 import { DialRenderer, DIAL_DESIGN_RADIUS } from "./dial-renderer.js";
 import { CameraController } from "./camera-controller.js";
 import { AcupointPicker } from "./acupoint-picker.js";
+import { LandmarkOverlay } from "./landmark-overlay.js";
 import { UIController } from "./ui-controller.js";
+import { getBeatState } from "./meridian-topology.js";
 
 async function bootstrap() {
   const q = new URLSearchParams(location.search);
 
-  // Time override for deterministic previews/tests (?t=08:15:00&d=2026-11-28&ft=6)
+  // Deterministic preview/test overrides (?t=08:15:00&d=2026-11-28&ft=6&cycle=0.45)
   let fixedTime = null;
   if (q.get("t")) {
     const [h, m, s] = q.get("t").split(":").map(Number);
@@ -25,26 +27,30 @@ async function bootstrap() {
   }
   const fixedDate = q.get("d") || "2026-11-28";
   const fixedAnimT = q.get("ft") !== null ? Number(q.get("ft")) : null;
+  let explicitCycleU = q.get("cycle") !== null ? Number(q.get("cycle")) : null;
   if (q.get("preview")) document.body.classList.add("pv");
   if (q.get("debug") === "1") document.body.classList.add("show-debug");
 
   const SAFE = !!q.get("safe");
   const initialThemeId = q.get("theme") || "jade";
   const initialModeParam = q.get("mode");
+  const initialBgMode = q.get("bg") || "hairline";
+  const initialLabels = q.get("labels") !== "0";
   const perfParam = q.get("perf") || (q.get("q") === "high" ? "high" : q.get("q") === "low" ? "eco" : "balanced");
   const spinParam = q.get("spin") !== null ? Number(q.get("spin")) : 60;
+  const forceAutoSpinParam = q.get("autospin") === "1";
   const fixedRotDeg = q.get("rot") !== null ? Number(q.get("rot")) : null;
 
+  // v0.3.0 Silky 60 FPS GPU-driven motion for high & balanced; eco runs at 30 FPS; hidden = 0 FPS
   const PERF_TABLE = {
-    high: { dpr: 1.5, pq: 1.0, activeFps: 60, idleFps: 30, msaa: 4 },
-    balanced: { dpr: 1.25, pq: 0.70, activeFps: 60, idleFps: 24, msaa: 0 },
-    eco: { dpr: 0.9, pq: 0.38, activeFps: 30, idleFps: 15, msaa: 0 },
+    high: { dpr: 1.5, pq: 1.0, activeFps: 60, idleFps: 60, msaa: 4 },
+    balanced: { dpr: 1.25, pq: 0.75, activeFps: 60, idleFps: 60, msaa: 0 },
+    eco: { dpr: 0.9, pq: 0.42, activeFps: 30, idleFps: 30, msaa: 0 },
   };
   let perfKey = PERF_TABLE[perfParam] ? perfParam : "balanced";
   let perf = PERF_TABLE[perfKey];
   let hostFpsCap = Number(q.get("fps")) || 0;
 
-  // Taskbar work-area insets (used primarily in wallpaper mode)
   const IN = {
     t: +q.get("it") || 0,
     b: q.get("ib") !== null ? +q.get("ib") : (initialModeParam === "wallpaper" ? 48 : 0),
@@ -52,14 +58,12 @@ async function bootstrap() {
     r: +q.get("ir") || 0,
   };
 
-  // Load decoupled JSON databases in parallel
   const [ziwuData, acupoints] = await Promise.all([
     fetch("data/ziwu-data.json").then((r) => r.json()),
     fetch("data/acupoints.json").then((r) => r.json()),
   ]);
   const acupointMap = new Map(acupoints.map((a) => [a.code, a]));
 
-  // Mode detection: explicit ?mode=, or auto-widget if viewport <= 500px
   let explicitMode = initialModeParam || "app";
   const resolveEffectiveMode = () => {
     if (explicitMode === "wallpaper") return "wallpaper";
@@ -69,7 +73,7 @@ async function bootstrap() {
   let currentMode = resolveEffectiveMode();
   let currentTheme = getTheme(initialThemeId);
 
-  // ===================== WebGL Renderer (NO preserveDrawingBuffer!) =====================
+  // ===================== WebGL Renderer =====================
   const canvas = document.getElementById("gl");
   const renderer = new THREE.WebGLRenderer({
     canvas,
@@ -85,33 +89,63 @@ async function bootstrap() {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(32, window.innerWidth / Math.max(1, window.innerHeight), 0.5, 400);
 
-  // Offscreen Nebula Baker (Performance Optimization #2)
   const nebula = new NebulaBaker(renderer, window.innerWidth, window.innerHeight, currentTheme);
   scene.add(nebula.mesh);
 
-  // Pooled 12-Meridian SSS Body Renderer (Performance Optimization #1)
   const bodyRenderer = new BodyRenderer(scene, ziwuData, acupointMap, currentTheme, {
     safeMode: SAFE,
     dpr,
   });
   await bodyRenderer.init();
+  bodyRenderer.setBackgroundMode(initialBgMode);
 
-  // Camera & Orbit Controller
+  // Determine initial shichen to set optimal meridian viewing angle immediately
+  function getBeijingNow() {
+    if (fixedTime) {
+      const d = new Date(fixedDate + "T00:00:00");
+      const add = fixedAnimT || 0;
+      const s = fixedTime.h * 3600 + fixedTime.m * 60 + fixedTime.s + add;
+      return {
+        h: Math.floor(s / 3600) % 24,
+        m: Math.floor(s / 60) % 60,
+        s: Math.floor(s) % 60,
+        ms: (s % 1) * 1000,
+        date: d,
+      };
+    }
+    const d = new Date();
+    const b = new Date(d.getTime() + (d.getTimezoneOffset() + 480) * 60000);
+    return {
+      h: b.getHours(),
+      m: b.getMinutes(),
+      s: b.getSeconds(),
+      ms: b.getMilliseconds(),
+      date: b,
+    };
+  }
+
+  const initT = getBeijingNow();
+  const initRealIdx = Math.floor(((initT.h + 1) % 24) / 2);
+  const initKey = ziwuData.order[initRealIdx];
+  const initOptimalYaw = bodyRenderer.getOptimalYawDeg(initKey);
+
+  // App mode defaults to Smart Meridian Yaw + ±5° gentle breathing sway (360° spin available via toggle!)
   const camCtrl = new CameraController(camera, bodyRenderer.body, {
     fov: 32,
     elevDeg: 7,
     spin: spinParam,
+    autoSpin: forceAutoSpinParam || (currentMode === "wallpaper" && spinParam > 0),
+    initialYawDeg: initOptimalYaw,
     fixedRotDeg,
     onInteract: () => wakeRenderLoop(),
   });
 
-  // State for shichen (real vs manual preview)
   let manualShichenIdx = null;
-  let lastRealIdx = -1;
+  let lastRealIdx = initRealIdx;
   let paused = false;
   let rafId = 0;
+  let hasInitializedMeridian = false;
 
-  // Dial Renderer (clickable 12 shichen)
   const dialSvg = document.getElementById("dial");
   const dialRenderer = new DialRenderer(dialSvg, ziwuData, currentTheme, {
     dpr,
@@ -119,16 +153,25 @@ async function bootstrap() {
     interactive: currentMode !== "wallpaper",
     onSelectIndex: (idx) => {
       manualShichenIdx = idx === lastRealIdx ? null : idx;
+      picker.setSelected(null);
+      ui.showAcupointDetail(null);
+      if (camCtrl.isMacroFocused) camCtrl.resetView(false);
       wakeRenderLoop();
       forceFrameOnce();
     },
   });
 
-  // 3D Acupoint Picker & Live Floating Callout
   const calloutSvg = document.getElementById("callout");
   const picker = new AcupointPicker(bodyRenderer, camera, calloutSvg, ziwuData);
 
-  // Post-processing: RenderPass -> DialPass -> NaN Scrub -> UnrealBloom -> Output -> Vignette/Grain -> FXAA
+  const landmarkEl = document.getElementById("landmarks");
+  const landmarkLinesSvg = document.getElementById("landmark-lines");
+  const landmarks = new LandmarkOverlay(bodyRenderer, camera, landmarkEl, landmarkLinesSvg, (code) => {
+    focusAcupointByCode(code, false);
+  });
+  landmarks.setEnabled(initialLabels);
+
+  // Post-processing
   const msaaSamples = SAFE ? 0 : perf.msaa;
   const composer = new EffectComposer(
     renderer,
@@ -212,15 +255,40 @@ async function bootstrap() {
   // ===================== UI Controller & Interactions =====================
   const ui = new UIController(ziwuData, acupoints, {
     onSetTheme: (id, notifyHost) => applyTheme(id, notifyHost),
+    onSetBgMode: (mode) => {
+      bodyRenderer.setBackgroundMode(mode);
+      ui.setBgModeUI(bodyRenderer.bgMode);
+      wakeRenderLoop();
+      forceFrameOnce();
+    },
+    onReplay: () => {
+      explicitCycleU = null;
+      picker.setSelected(null);
+      ui.showAcupointDetail(null);
+      bodyRenderer.replayCycle();
+      camCtrl.setMeridianYaw(bodyRenderer.getOptimalYawDeg(), false, true);
+      wakeRenderLoop();
+      forceFrameOnce();
+    },
+    onToggleLabels: () => {
+      const next = !landmarks.enabled;
+      landmarks.setEnabled(next);
+      wakeRenderLoop();
+      forceFrameOnce();
+      return next;
+    },
     onSelectShichen: (idx) => {
       manualShichenIdx = idx === lastRealIdx ? null : idx;
       picker.setSelected(null);
       ui.showAcupointDetail(null);
+      if (camCtrl.isMacroFocused) camCtrl.resetView(false);
       wakeRenderLoop();
       forceFrameOnce();
     },
     onReturnLive: () => {
       manualShichenIdx = null;
+      picker.setSelected(null);
+      ui.showAcupointDetail(null);
       wakeRenderLoop();
       forceFrameOnce();
     },
@@ -229,6 +297,7 @@ async function bootstrap() {
       picker.setSelected(null);
       ui.showAcupointDetail(null);
       camCtrl.resetView(false);
+      forceFrameOnce();
     },
     onFocusAcupoint: (code, instant = false) => focusAcupointByCode(code, instant),
     onSetMode: (mode) => {
@@ -244,7 +313,7 @@ async function bootstrap() {
     const mIdx = ziwuData.order.indexOf(anchor.meridian);
     if (mIdx >= 0) {
       manualShichenIdx = mIdx === lastRealIdx ? null : mIdx;
-      bodyRenderer.setActiveMeridian(anchor.meridian);
+      bodyRenderer.setActiveMeridian(anchor.meridian, false);
       ui.updateMeridianCard(mIdx, manualShichenIdx !== null);
     }
     picker.setSelected(anchor);
@@ -275,7 +344,6 @@ async function bootstrap() {
     forceFrameOnce();
   }
 
-  // Attach interactive 3D drag + tap-to-pick acupoint
   camCtrl.attachDOM(canvas, (clientX, clientY) => {
     if (currentMode === "wallpaper") return;
     const hit = picker.pickAt(clientX, clientY, window.innerWidth, window.innerHeight, 18);
@@ -301,7 +369,6 @@ async function bootstrap() {
     panelEl.style.transform = "";
 
     if (currentMode === "widget") {
-      // Compact centered desktop widget (e.g. 420x480) with clean margin above bottom capsule
       L.panelLeft = W;
       const availH = Math.max(200, H - 118);
       const availW = Math.max(200, W - 26);
@@ -310,7 +377,6 @@ async function bootstrap() {
       L.cy = 42 + availH * 0.485;
       L.f = L.Rr / DIAL_DESIGN_RADIUS;
     } else if (currentMode === "wallpaper") {
-      // Wallpaper mode: keep left 30% desktop icons clear + taskbar work-area insets
       const top = IN.t;
       const Hu = Math.max(200, H - IN.t - IN.b);
       const right = W - IN.r;
@@ -333,15 +399,14 @@ async function bootstrap() {
       L.cy = top + Hu / 2;
       L.f = L.Rr / DIAL_DESIGN_RADIUS;
     } else {
-      // App mode: NO wasted 30% left margin! Golden-ratio balance between 3D canvas & right panel
       panelEl.style.right = "20px";
       panelEl.style.top = "20px";
       const hasRightPanel = W > 960;
       const panelW = hasRightPanel ? 376 : 0;
       L.panelLeft = W - panelW;
 
-      const topSafe = 68;
-      const botSafe = 46;
+      const topSafe = 66;
+      const botSafe = 68;
       const availH = Math.max(280, H - topSafe - botSafe);
       const availW = Math.max(300, W - panelW - 24);
       const ext = 1 + 78 / DIAL_DESIGN_RADIUS;
@@ -366,32 +431,7 @@ async function bootstrap() {
     bodyRenderer.updateScale(dpr, L.f);
   }
 
-  // ===================== Beijing Time (UTC+8) =====================
-  function getBeijingNow() {
-    if (fixedTime) {
-      const d = new Date(fixedDate + "T00:00:00");
-      const add = fixedAnimT || 0;
-      const s = fixedTime.h * 3600 + fixedTime.m * 60 + fixedTime.s + add;
-      return {
-        h: Math.floor(s / 3600) % 24,
-        m: Math.floor(s / 60) % 60,
-        s: Math.floor(s) % 60,
-        ms: (s % 1) * 1000,
-        date: d,
-      };
-    }
-    const d = new Date();
-    const b = new Date(d.getTime() + (d.getTimezoneOffset() + 480) * 60000);
-    return {
-      h: b.getHours(),
-      m: b.getMinutes(),
-      s: b.getSeconds(),
-      ms: b.getMilliseconds(),
-      date: b,
-    };
-  }
-
-  // ===================== Adaptive Dirty-FPS Render Loop =====================
+  // ===================== 60 FPS GPU-Driven Render Loop =====================
   const t0 = performance.now();
   let lastFrameMs = t0;
   let lastRenderMs = 0;
@@ -410,14 +450,18 @@ async function bootstrap() {
 
     const displayIdx = manualShichenIdx !== null ? manualShichenIdx : realIdx;
     const activeKey = ziwuData.order[displayIdx];
-    bodyRenderer.setActiveMeridian(activeKey);
+    const switched = bodyRenderer.setActiveMeridian(activeKey, hasInitializedMeridian && explicitCycleU === null);
+    if (switched) {
+      const optYaw = bodyRenderer.getOptimalYawDeg(activeKey);
+      camCtrl.setMeridianYaw(optYaw, !hasInitializedMeridian, false);
+      hasInitializedMeridian = true;
+    }
 
     ui.updateMeridianCard(displayIdx, manualShichenIdx !== null);
     ui.updateClock1Hz(T, hf, realIdx, smoothFps);
 
     camCtrl.update(dt, nowMs);
 
-    // Fade outer constellation dial cleanly during deep macro acupoint close-up
     const dialAlpha = THREE.MathUtils.clamp((camCtrl.zoom - 0.42) / 0.36, 0.0, 1.0);
     dialRenderer.setOpacity(dialAlpha);
     if (dialAlpha > 0.05) {
@@ -425,7 +469,7 @@ async function bootstrap() {
     }
 
     nebula.update(tsec, Math.sin(camCtrl.yaw) * 0.4, camCtrl.pitch * 0.5);
-    bodyRenderer.update(tsec, camera, camCtrl.currentDist);
+    bodyRenderer.update(tsec, camera, camCtrl.currentDist, explicitCycleU);
     grainPass.uniforms.uT.value = tsec;
 
     if (q.get("nopost")) {
@@ -434,7 +478,14 @@ async function bootstrap() {
       composer.render();
     }
 
+    const cycleU = bodyRenderer.currentCycleU;
+    ui.updateBeatBar(activeKey, cycleU);
     picker.updateOverlay(L.W, L.H, L.panelLeft);
+    landmarks.update(
+      L,
+      cycleU,
+      currentMode !== "app" || camCtrl.isMacroFocused || !!picker.selectedAnchor
+    );
   }
 
   function targetFpsNow(nowMs) {
@@ -446,14 +497,14 @@ async function bootstrap() {
 
   function loop(nowMs) {
     if (paused || document.hidden) {
-      rafId = 0; // Zero idle rAF timers!
+      rafId = 0;
       return;
     }
     rafId = requestAnimationFrame(loop);
 
     const targetFps = targetFpsNow(nowMs);
-    const minDelta = 1000 / targetFps - 1.2;
-    if (nowMs - lastRenderMs < minDelta) return;
+    const minDelta = targetFps >= 60 ? 0 : 1000 / targetFps - 1.2;
+    if (minDelta > 0 && nowMs - lastRenderMs < minDelta) return;
 
     const frameDelta = nowMs - lastRenderMs;
     lastRenderMs = nowMs;
@@ -516,7 +567,7 @@ async function bootstrap() {
         }
         break;
       case "spin":
-        camCtrl.setSpinPeriod(m.v);
+        camCtrl.setSpinPeriod(m.v, currentMode === "wallpaper" && m.v > 0);
         ui.setSpinState(camCtrl.autoSpin);
         break;
       case "insets":
@@ -530,7 +581,7 @@ async function bootstrap() {
         ui.syncHostState(m);
         if (m.theme && m.theme !== currentTheme.id) applyTheme(m.theme, false);
         if (typeof m.spin === "number") {
-          camCtrl.setSpinPeriod(m.spin);
+          camCtrl.setSpinPeriod(m.spin, false);
           ui.setSpinState(camCtrl.autoSpin);
         }
         break;
@@ -544,7 +595,6 @@ async function bootstrap() {
     }
   } catch (_) {}
 
-  // Lively Wallpaper integration
   window.livelyPropertyListener = (name, val) => {
     if (name === "theme") {
       const id = THEME_ORDER[Number(val)] || "jade";
@@ -559,7 +609,6 @@ async function bootstrap() {
     }
   };
 
-  // Visibility change -> Zero idle GPU/CPU when tab/window hidden
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) {
       stopRenderLoop();
@@ -568,14 +617,14 @@ async function bootstrap() {
     }
   });
 
-  // Resize listener
   window.addEventListener("resize", () => {
     applyLayout();
     forceFrameOnce();
   });
 
-  // Initialize theme, layout, optional ?focus=PC6 query, and notify Rust host ready
   ui.setThemeUI(currentTheme.id);
+  ui.setBgModeUI(bodyRenderer.bgMode);
+  ui.setLabelsState(landmarks.enabled);
   ui.setSpinState(camCtrl.autoSpin);
   applyLayout();
 
@@ -583,18 +632,54 @@ async function bootstrap() {
     focusAcupointByCode(q.get("focus").toUpperCase(), true);
   }
 
-  // Expose diagnostic & verification hook
+  // Expose v0.3.0 diagnostic & verification hook
   window.__ziwu = {
-    version: "0.2.0",
+    version: "0.3.0",
     setTheme: (id) => applyTheme(id, false),
     setMode: (mode) => { explicitMode = mode; applyLayout(); forceFrameOnce(); },
-    selectShichen: (idx) => { manualShichenIdx = idx === lastRealIdx ? null : idx; forceFrameOnce(); },
+    setBgMode: (mode) => { bodyRenderer.setBackgroundMode(mode); ui.setBgModeUI(bodyRenderer.bgMode); forceFrameOnce(); },
+    setLabelsVisible: (v) => { landmarks.setEnabled(!!v); ui.setLabelsState(!!v); forceFrameOnce(); },
+    setCycle: (u) => { explicitCycleU = u === null ? null : Number(u); forceFrameOnce(); },
+    replay: () => {
+      explicitCycleU = null;
+      picker.setSelected(null);
+      ui.showAcupointDetail(null);
+      bodyRenderer.replayCycle();
+      camCtrl.setMeridianYaw(bodyRenderer.getOptimalYawDeg(), true, true);
+      forceFrameOnce();
+    },
+    selectShichen: (idx, instantYaw = true) => {
+      manualShichenIdx = idx === lastRealIdx ? null : idx;
+      picker.setSelected(null);
+      ui.showAcupointDetail(null);
+      const key = ziwuData.order[idx];
+      if (key) {
+        bodyRenderer.setActiveMeridian(key, explicitCycleU === null);
+        camCtrl.setMeridianYaw(bodyRenderer.getOptimalYawDeg(key), instantYaw, true);
+      }
+      forceFrameOnce();
+    },
     focusAcupoint: (code, instant = true) => focusAcupointByCode(code, instant),
-    resetView: (instant = true) => { picker.setSelected(null); ui.showAcupointDetail(null); camCtrl.resetView(instant); forceFrameOnce(); },
+    resetView: (instant = true) => {
+      picker.setSelected(null);
+      ui.showAcupointDetail(null);
+      camCtrl.resetView(instant);
+      forceFrameOnce();
+    },
+    getFlowAudit: () => bodyRenderer.getFlowAudit(),
+    getBeatState: () => getBeatState(bodyRenderer.activeKey, bodyRenderer.currentCycleU, ziwuData.meridians),
+    getYawDeg: () => Math.round(THREE.MathUtils.radToDeg(camCtrl.yaw) * 10) / 10,
+    getLandmarkRects: () => landmarks.getLastRects(),
     getStats: () => ({
+      version: "0.3.0",
       theme: currentTheme.id,
       mode: currentMode,
+      bgMode: bodyRenderer.bgMode,
+      orbitMode: camCtrl.orbitMode,
+      yawDeg: Math.round(THREE.MathUtils.radToDeg(camCtrl.yaw) * 10) / 10,
+      targetFps: perf.idleFps,
       activeMeridian: bodyRenderer.activeKey,
+      cycleU: Number(bodyRenderer.currentCycleU.toFixed(4)),
       selectedAcupoint: bodyRenderer.selectedAcupointCode,
       acupointCount: acupoints.length,
       geometries: renderer.info.memory.geometries,
@@ -612,7 +697,6 @@ async function bootstrap() {
 
   ui.postHostIpc({ cmd: "ready" });
 
-  // Render first frame & start adaptive loop
   if (fixedAnimT !== null) {
     forceFrameOnce();
     window.__ready = true;

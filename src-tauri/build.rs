@@ -9,8 +9,8 @@ fn main() {
         res.set("LegalCopyright", "MIT License © 2026 jeson998");
         res.set("OriginalFilename", "ZiwuMeridianClock.exe");
         res.set("InternalName", "ZiwuMeridianClock");
-        res.set("FileVersion", "0.2.0.0");
-        res.set("ProductVersion", "0.2.0.0");
+        res.set("FileVersion", "0.3.0.0");
+        res.set("ProductVersion", "0.3.0.0");
         if let Err(e) = res.compile() {
             println!("cargo:warning=winres compile warning: {e}");
         }

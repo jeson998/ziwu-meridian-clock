@@ -16,15 +16,25 @@
 
 </div>
 
-## Screenshots (v0.2.0)
+## Screenshots (v0.3.0)
 
-| Celadon Jade & Gold (App) | Xuan-Paper Ink (App) |
+| PC Pericardium · Beat 1 Organ Qi-Sea & Landmarks | ST Stomach · Hairline Void & Qi Surge Comet |
 |:--:|:--:|
-| <img src="docs/images/v020_theme_jade_app.png" alt="Jade App"/> | <img src="docs/images/v020_theme_ink_app.png" alt="Ink App"/> |
-| **PC6 Neiguan 3D Macro Acupoint Zoom** | **Polar Aurora Floating Widget** |
-| <img src="docs/images/v020_acupoint_zoom.png" alt="Acupoint Zoom"/> | <img src="docs/images/v020_widget_aurora.png" width="320" alt="Aurora Widget"/> |
+| <img src="docs/images/v030_beat1_origin_pc.png" alt="Beat 1 Pericardium"/> | <img src="docs/images/v030_flow_stomach_jade.png" alt="Stomach Qi Flow"/> |
+| **BL Bladder · Smart 158° Rear-3/4 Yaw** | **Xuan-Paper Ink · Beat 4 Handoff Qi-Bridge** |
+| <img src="docs/images/v030_back_bladder_yaw.png" alt="Bladder 158° Yaw"/> | <img src="docs/images/v030_handoff_ink.png" alt="Ink Beat 4 Handoff"/> |
+| **ST36 Zusanli Macro · Tapered Vessel & Micro-Chevrons** | **Polar Aurora Floating Widget** |
+| <img src="docs/images/v030_acupoint_macro.png" alt="ST36 Macro"/> | <img src="docs/images/v020_widget_aurora.png" width="320" alt="Aurora Widget"/> |
 
-## Highlights in v0.2.0
+## Highlights in v0.3.0
+
+- **100% Pure-GPU Guided Qi-Flow Engine (Zero CPU Particle Loop)**:
+  - **Anatomical Flow Audit & Global Arc-Length Continuity**: Automatically validates all 50 segments across 12 meridians to follow classical *Lingshu* physiological circulation (100% forward, zero reversed segments) and stitches main trunks + branches (BL twin dorsal lines, ST jaw-temple split, GB hip loop) into a unified `aGlobalU ∈ [0, 1]` phase.
+  - **Anatomically Tapered Vessels & Directional Micro-Chevrons (`› › ›`)**: Smooth subcutaneous jade vessels (`r≈0.016` on torso/thigh → `r≈0.006` on wrists/ankles/face) with view-independent directional micro-chevrons and an **8.0s Primary Qi Surge Comet** featuring a luminous spearhead and silky ~26% exponential trail.
+  - **Four-Beat TCM Circulation Narrative**: `① Organ Qi-Sea Awakening & Internal Duct` → `② Continuous Meridian Surge & Domino Ripple Acupoints` → `③ Terminal Acupoint Resonance` → `④ Handoff Qi-Bridge to Next Shichen`, mirrored live on a bottom guidance capsule.
+  - **3D Landmark Guidance Tags & Default Hairline Void**: Auto-placed, collision-free `起 / ★ / 止` tags using pure `translate3d`, default **Hairline Void** (`7.5%` inactive meridians) with 3-state switching (`Hairline / Solo / All`), `↻ Replay` (`R`), **Smart Meridian Yaw + ±5° breathing sway** (e.g. `158°` rear-3/4 for Bladder `BL`), and continuous **60 FPS** silky GPU motion (`30 FPS` eco, `0 FPS` hidden/suspended).
+
+## Rust Native Host & Core Architecture (v0.2.0+)
 
 - **Ultra-light Rust Native Host (96% smaller)**: Built with Tauri's core crates (`tao`, `wry`, `tray-icon`, `global-hotkey`, `windows`, `webview2-com`). The standalone `ZiwuMeridianClock.exe` is just **1.06 MB** (`win-x64.zip` **2.44 MB**, down from 60.50 MB in v0.1) with zero .NET runtime required.
 - **Three Window Forms in One**:
@@ -45,11 +55,11 @@
 
 ## Install
 
-1. Download `ZiwuMeridianClock-v0.2.0-win-x64.zip` (~2.44 MB) from [Releases](https://github.com/jeson998/ziwu-meridian-clock/releases/latest).
+1. Download `ZiwuMeridianClock-v0.3.0-win-x64.zip` (~2.45 MB) from [Releases](https://github.com/jeson998/ziwu-meridian-clock/releases/latest).
 2. Extract all files (keep `web\` next to `ZiwuMeridianClock.exe`) and launch.
 3. Requires Windows 10 1809+ / Windows 11 (x64), system WebView2 Runtime, and a WebGL2 GPU.
 
-**Lively Wallpaper**: Drag `ZiwuMeridianClock-v0.2.0-web.zip` into Lively. `LivelyProperties.json` lets you customize theme, performance tier, and rotation speed natively.
+**Lively Wallpaper**: Drag `ZiwuMeridianClock-v0.3.0-web.zip` into Lively. `LivelyProperties.json` lets you customize theme, performance tier, and rotation speed natively.
 
 ## Build from Source
 

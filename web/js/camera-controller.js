@@ -16,12 +16,11 @@ function shortestAngleDelta(from, to) {
 }
 
 /**
- * Cinematic 3D Camera & Body Orbit Controller:
- * - Smooth 360° inertial drag rotation (yaw + pitch)
- * - Stepless scroll-wheel zoom synced with shader uCamD
- * - Auto-spin with gentle front-side slowdown
- * - Cubic-damped macro zoom focus onto any 3D acupoint (front or back!)
- * - Double-click reset to panorama
+ * v0.3.0 Smart Meridian Yaw & Cinematic 3D Camera Controller:
+ * - Smart Meridian Viewing Angle (optimalYaw per meridian, e.g. 158° rear-3/4 for Bladder BL)
+ * - Default App Mode: Smart Fixed Angle + ±5° gentle breathing sway (never hides meridian behind back!)
+ * - Optional 360° Continuous Orbit Spin toggle (preserved for toolbar & wallpaper mode)
+ * - Smooth cubic-damped acupoint macro focus & panorama reset to current meridian's optimalYaw
  */
 export class CameraController {
   constructor(camera, bodyGroup, opts = {}) {
@@ -32,12 +31,18 @@ export class CameraController {
     this.spinPeriod = opts.spin ?? 60;
     this.fixedRotDeg = opts.fixedRotDeg ?? null;
 
+    // Default orbit mode: "smart" (Smart Meridian Yaw + ±5° breathing sway) or "spin" (360° continuous)
+    this.orbitMode = opts.autoSpin ? "spin" : "smart";
+    this.meridianYaw = THREE.MathUtils.degToRad(opts.initialYawDeg ?? -18);
+    this.anchorYaw = this.meridianYaw;
+    this.swayTime = 0;
+
     // Orbit state
-    this.yaw = 0;
+    this.yaw = this.meridianYaw;
     this.yawVel = 0;
     this.pitch = THREE.MathUtils.degToRad(this.baseElevDeg);
     this.pitchVel = 0;
-    this.zoom = 1.0; // 1.0 = full body, 0.30 = macro acupoint close-up
+    this.zoom = 1.0;
     this.targetZoom = 1.0;
     this.lookTarget = new THREE.Vector3(0, 0, 0);
     this.desiredLookTarget = new THREE.Vector3(0, 0, 0);
@@ -58,14 +63,11 @@ export class CameraController {
     this.lastX = 0;
     this.lastY = 0;
     this.dragTravel = 0;
-    this.autoSpin = this.spinPeriod > 0;
-    this.userPausedSpin = false;
+    this.autoSpin = this.orbitMode === "spin";
     this.isMacroFocused = false;
     this.lastInteractMs = performance.now();
 
-    // Cubic transition tween (for acupoint macro focus & reset)
     this.tween = null;
-
     this._onInteract = opts.onInteract || (() => {});
   }
 
@@ -95,32 +97,77 @@ export class CameraController {
     this._applyCameraTransform();
   }
 
-  setSpinPeriod(seconds) {
+  setSpinPeriod(seconds, forceAutoSpin = false) {
     this.spinPeriod = Math.max(0, Number(seconds) || 0);
-    this.autoSpin = this.spinPeriod > 0;
-    this.userPausedSpin = this.spinPeriod === 0;
+    if (this.spinPeriod === 0) {
+      this.orbitMode = "smart";
+      this.autoSpin = false;
+    } else if (forceAutoSpin) {
+      this.orbitMode = "spin";
+      this.autoSpin = true;
+    }
     this.notifyInteraction();
   }
 
   toggleAutoSpin() {
-    if (this.autoSpin) {
+    if (this.orbitMode === "spin") {
+      this.orbitMode = "smart";
       this.autoSpin = false;
-      this.userPausedSpin = true;
+      this.anchorYaw = this.yaw;
+      this.swayTime = 0;
     } else {
       if (this.spinPeriod <= 0) this.spinPeriod = 60;
+      this.orbitMode = "spin";
       this.autoSpin = true;
-      this.userPausedSpin = false;
     }
     this.notifyInteraction();
     return this.autoSpin;
   }
 
   /**
-   * Smooth cubic-damped macro zoom onto an acupoint in body-local coordinates.
-   * Uses the actual body mesh surface normal at the acupoint so palmar/anterior limb points
-   * (e.g. PC6) stay at a flattering ±18° three-quarter angle with clean negative space from the hip,
-   * back points rotate to 180° ± 20°, and true lateral points turn to ±68°.
+   * Smoothly turns the 3D body to the optimal viewing orientation for the active meridian.
+   * Respects fixedRotDeg, macro close-up, and continuous 360° spin unless force=true (e.g. Replay).
    */
+  setMeridianYaw(deg, instant = false, force = false) {
+    const target = THREE.MathUtils.degToRad(deg);
+    this.meridianYaw = target;
+    if (this.fixedRotDeg !== null) return;
+    if (!force && (this.isMacroFocused || this.orbitMode === "spin")) return;
+
+    this.anchorYaw = target;
+    this.swayTime = 0;
+    this.yawVel = 0;
+
+    if (instant) {
+      this.tween = null;
+      this.yaw = target;
+      this._applyCameraTransform();
+      return;
+    }
+
+    const delta = shortestAngleDelta(this.yaw, target);
+    if (Math.abs(delta) < 0.01 && Math.abs(this.zoom - 1.0) < 0.01) return;
+
+    this.tween = {
+      startMs: performance.now(),
+      durationMs: 760,
+      fromYaw: this.yaw,
+      deltaYaw: delta,
+      fromPitch: this.pitch,
+      toPitch: THREE.MathUtils.degToRad(this.baseElevDeg),
+      fromZoom: this.zoom,
+      toZoom: force ? 1.0 : this.targetZoom,
+      fromLook: this.lookTarget.clone(),
+      toLook: force ? new THREE.Vector3(0, 0, 0) : this.desiredLookTarget.clone(),
+    };
+    if (force) {
+      this.isMacroFocused = false;
+      this.targetZoom = 1.0;
+      this.desiredLookTarget.set(0, 0, 0);
+    }
+    this.notifyInteraction();
+  }
+
   focusAcupoint(localPos, surfaceNormal = null, instant = false) {
     const worldY = localPos.y + this.body.position.y;
     const worldX = localPos.x;
@@ -131,34 +178,29 @@ export class CameraController {
 
     let targetYaw = 0;
     if (nz >= 0.25) {
-      // Front / palmar surface: flattering ±18° three-quarter angle separating limb from torso/hip
       targetYaw = worldX >= 0 ? -0.30 : 0.30;
     } else if (nz <= -0.25) {
-      // Back / dorsal surface: clean rear three-quarter angle
       targetYaw = Math.PI + (worldX >= 0 ? 0.32 : -0.32);
     } else {
-      // True lateral surface (e.g., lateral gallbladder meridian): turn ±68° toward normal
       const raw = -Math.atan2(nx, nz);
       targetYaw = clamp(raw, -1.20, 1.20);
     }
 
-    // Exact rotated 3D world coordinates [wx, wy, wz] so camera lookAt locks directly onto the acupoint
     const cosY = Math.cos(targetYaw);
     const sinY = Math.sin(targetYaw);
     const wx = worldX * cosY + worldZ * sinY;
     const wz = -worldX * sinY + worldZ * cosY;
 
-    // Subtle framing bias so distal limb (wrist + palm + fingers) fills the frame cleanly
     const isArm = Math.abs(worldX) > 1.7 && worldY < 2.5 && worldY > -4.5;
     const toLook = new THREE.Vector3(
       wx * (isArm ? 1.06 : 1.02),
       clamp(worldY - (isArm ? 0.28 : 0.05), -8.2, 8.2),
       wz
     );
-    // True intimate macro close-up (~18% of panorama distance: frames forearm + wrist + palm crisply!)
     const toZoom = 0.18;
     const toPitch = THREE.MathUtils.degToRad(clamp(worldY * 0.35 + 3.0, -5, 12));
 
+    this.orbitMode = "smart";
     this.autoSpin = false;
     this.fixedRotDeg = null;
     this.isMacroFocused = true;
@@ -168,6 +210,7 @@ export class CameraController {
     if (instant) {
       this.tween = null;
       this.yaw = targetYaw;
+      this.anchorYaw = targetYaw;
       this.pitch = toPitch;
       this.zoom = toZoom;
       this.targetZoom = toZoom;
@@ -179,7 +222,7 @@ export class CameraController {
 
     this.tween = {
       startMs: performance.now(),
-      durationMs: 880,
+      durationMs: 860,
       fromYaw: this.yaw,
       deltaYaw: shortestAngleDelta(this.yaw, targetYaw),
       fromPitch: this.pitch,
@@ -189,6 +232,7 @@ export class CameraController {
       fromLook: this.lookTarget.clone(),
       toLook,
     };
+    this.anchorYaw = targetYaw;
     this.targetZoom = toZoom;
     this.desiredLookTarget.copy(toLook);
     this.notifyInteraction();
@@ -196,14 +240,13 @@ export class CameraController {
 
   resetView(instant = false) {
     this.isMacroFocused = false;
-    const toYaw = 0;
+    const toYaw = this.fixedRotDeg !== null ? THREE.MathUtils.degToRad(this.fixedRotDeg) : this.meridianYaw;
     const toPitch = THREE.MathUtils.degToRad(this.baseElevDeg);
     const toZoom = 1.0;
     const toLook = new THREE.Vector3(0, 0, 0);
 
-    if (!this.userPausedSpin && this.spinPeriod > 0) {
-      this.autoSpin = true;
-    }
+    this.anchorYaw = toYaw;
+    this.swayTime = 0;
     this.yawVel = 0;
     this.pitchVel = 0;
 
@@ -260,9 +303,14 @@ export class CameraController {
       this.dragTravel += Math.hypot(dx, dy);
 
       if (this.dragTravel > 4) {
-        this.autoSpin = false;
+        if (this.orbitMode === "spin") {
+          this.orbitMode = "smart";
+          this.autoSpin = false;
+        }
         const speed = 0.0068 * Math.sqrt(this.zoom);
         this.yaw += dx * speed;
+        this.anchorYaw = this.yaw;
+        this.swayTime = 0;
         this.yawVel = dx * speed * 0.85;
         this.pitch = clamp(this.pitch + dy * 0.0042, -0.34, 0.50);
         this.pitchVel = dy * 0.0042 * 0.45;
@@ -287,7 +335,7 @@ export class CameraController {
       e.preventDefault();
       this.tween = null;
       const factor = Math.exp(e.deltaY * 0.0011);
-      this.targetZoom = clamp(this.targetZoom * factor, 0.28, 1.38);
+      this.targetZoom = clamp(this.targetZoom * factor, 0.24, 1.38);
       this.notifyInteraction();
     };
 
@@ -318,21 +366,31 @@ export class CameraController {
       this.lookTarget.lerpVectors(this.tween.fromLook, this.tween.toLook, e);
       if (p >= 1) {
         this.tween = null;
+        this.anchorYaw = this.yaw;
+        this.swayTime = 0;
       }
     } else {
       if (!this.dragging) {
-        // Apply inertial damping
         const damp = Math.pow(0.06, safeDt);
-        this.yaw += this.yawVel;
+        if (Math.abs(this.yawVel) > 0.0006) {
+          this.yaw += this.yawVel;
+          this.anchorYaw = this.yaw;
+          this.swayTime = 0;
+        }
         this.yawVel *= damp;
         this.pitch = clamp(this.pitch + this.pitchVel, -0.34, 0.50);
         this.pitchVel *= damp;
 
-        // Auto-spin when idle and enabled
-        if (this.autoSpin && this.spinPeriod > 0 && Math.abs(this.yawVel) < 0.001) {
-          // Slightly slower near front face (cos(yaw) > 0) for visual poise
+        if (this.orbitMode === "spin" && this.spinPeriod > 0 && Math.abs(this.yawVel) < 0.001) {
           const frontSlow = 1.0 - 0.22 * Math.cos(this.yaw);
           this.yaw += (TAU / this.spinPeriod) * frontSlow * safeDt;
+          this.anchorYaw = this.yaw;
+        } else if (this.orbitMode === "smart" && !this.isMacroFocused && Math.abs(this.yawVel) < 0.001) {
+          // Gentle ±5° breathing sway around the optimal viewing yaw (14s meditative cycle)
+          this.swayTime += safeDt;
+          const sway = Math.sin(this.swayTime * (TAU / 14.0)) * THREE.MathUtils.degToRad(5.0);
+          const target = this.anchorYaw + sway;
+          this.yaw += shortestAngleDelta(this.yaw, target) * (1 - Math.exp(-3.2 * safeDt));
         }
       }
 
@@ -362,8 +420,6 @@ export class CameraController {
     this.camera.near = Math.max(0.2, dist - 22);
     this.camera.far = dist + 68;
 
-    // Always anchor camera optical center strictly to the 3D stage centerline (cx, cy)
-    // so both panorama and macro close-up stay dead-center in the left 3D stage!
     const ox = this.viewW / 2 - this.cx;
     const oy = this.viewH / 2 - this.cy;
     this.camera.setViewOffset(this.viewW, this.viewH, ox, oy, this.viewW, this.viewH);

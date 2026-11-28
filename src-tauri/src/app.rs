@@ -104,7 +104,7 @@ impl AppState {
             "mode": self.settings.mode,
             "wallpaperEnabled": self.settings.wallpaper_enabled,
             "widgetTopmost": self.settings.widget_topmost,
-            "version": "0.2.0"
+            "version": "0.3.0"
         })
         .to_string()
     }

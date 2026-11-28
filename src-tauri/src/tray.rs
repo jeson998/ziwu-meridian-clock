@@ -47,7 +47,7 @@ impl TrayHandles {
         let icon = Icon::from_rgba(rgba, w, h).map_err(|e| format!("加载托盘图标失败: {e}"))?;
 
         let menu = Menu::new();
-        let title = MenuItem::with_id("title", "子午流注·全息经络仪 v0.2.0", false, None);
+        let title = MenuItem::with_id("title", "子午流注·全息经络仪 v0.3.0", false, None);
         let mi_open_app = MenuItem::with_id("open_app", "打开交互主窗  (Ctrl+Alt+Z)", true, None);
         let mi_toggle_widget = CheckMenuItem::with_id(
             "toggle_widget",
@@ -76,9 +76,9 @@ impl TrayHandles {
         .map_err(|e| format!("menu err: {e}"))?;
 
         // Performance submenu
-        let mi_perf_high = CheckMenuItem::with_id("perf_high", "丝滑高帧（60→30fps，全粒子）", true, st.perf_mode == "high", None);
-        let mi_perf_balanced = CheckMenuItem::with_id("perf_balanced", "智能均衡（60→24fps，推荐）", true, st.perf_mode == "balanced", None);
-        let mi_perf_eco = CheckMenuItem::with_id("perf_eco", "极致省电（30→15fps，低功耗）", true, st.perf_mode == "eco", None);
+        let mi_perf_high = CheckMenuItem::with_id("perf_high", "丝滑高帧（60fps，全粒子）", true, st.perf_mode == "high", None);
+        let mi_perf_balanced = CheckMenuItem::with_id("perf_balanced", "智能均衡（60fps，推荐）", true, st.perf_mode == "balanced", None);
+        let mi_perf_eco = CheckMenuItem::with_id("perf_eco", "极致省电（30fps，低功耗）", true, st.perf_mode == "eco", None);
         let perf_sub = Submenu::with_items(
             "性能模式",
             true,
@@ -154,7 +154,7 @@ impl TrayHandles {
         .map_err(|e| format!("append menu err: {e}"))?;
 
         let tray = TrayIconBuilder::new()
-            .with_tooltip("子午流注·全息经络仪 v0.2.0 (Ctrl+Alt+Z)")
+            .with_tooltip("子午流注·全息经络仪 v0.3.0 (Ctrl+Alt+Z)")
             .with_icon(icon)
             .with_menu(Box::new(menu))
             .build()
