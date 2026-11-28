@@ -5,70 +5,44 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-11-28
+
+> 注：第一代 `.NET 8 WinForms + WebView2` 桌面壁纸版基线已完整归档至永久分支 `archive/v0.1` 与标签 `v0.1.0`。
+
+### 新增（Added）
+- **Rust 超轻原生桌面宿主（`src-tauri/`）**：基于 `tao` + `wry` + `tray-icon` + `global-hotkey` + `windows` + `webview2-com` 重构原生桌面外壳，单文件体积相比第一代大幅缩减 90%+，彻底摆脱 .NET 运行时依赖。
+- **三大窗口形态合一（共享配置）**：
+  - **独立可交互桌面应用（默认启动）**：Win11 原生圆角与沉浸暗色外观、记忆窗口位置与尺寸、关闭默认最小化驻留托盘；
+  - **桌面悬浮摆件（Widget，420×480）**：无边框圆角、前端拖拽移动、可选始终置顶（TopMost）；
+  - **动态桌面壁纸层（Wallpaper）**：移植并增强经典 `WorkerW` 与 Win11 24H2 `Progman` 子窗口嵌入（`SetLastError(0)` 保护、`WS_POPUP`/`WS_CHILD` 切换、24H2 Z 序看门狗自动修复）及置底穿透兼容模式。
+- **全局热键与中文托盘**：支持 `Ctrl+Alt+Z` 全局一键呼出/隐藏主窗；单实例重复启动自动唤醒已有窗口；完整中文托盘菜单支持模式切换、三主题、三档性能、旋转速度、壁纸高级设置与精确路径比对的开机自启。
+- **零功耗智能休眠引擎（Zero-Idle Guard）**：最小化/隐藏至托盘、锁屏、全屏应用或前景窗口遮挡桌面 `>92%` 时立即停止前端 `rAF` 并调用 `ICoreWebView2_3::TrySuspend()`；主窗打开时自动挂起壁纸层，绝不双跑两套 WebGL。
+- **三大高定东方美学主题**：**玄金琉璃**（默认，羊脂青玉次表面散射人体 + 鎏金流注 + 双层星盘法阵）、**宣纸水墨**（玄黛宣纸微纹理 + 瓷韵墨色人体 + 朱砂丹红流注与宋刻排版）、**极光星枢**（冰晶透射人体 + 青碧电离脉冲）。
+- **电影级 3D 交互与 67 个核心穴位微距推镜**：
+  - 360° 惯性拖拽环绕、滚轮无级缩放（实时同步着色器 `uCamD`）、自转开关、双击空白复位全景；
+  - 表盘 12 地支与图例全可点击预览，并显示「返回实时当令」胶囊按钮；
+  - 支持直接点击 3D 人体穴位（屏幕空间 `<18px` 正面优先拾取）或搜索/点选内置 **67 个核心穴位**（`web/data/acupoints.json`），镜头以三次阻尼曲线平滑推近并旋转对准穴位特写，呈现脉冲靶环、3D 浮动引线标签与同身寸定位/功效/按揉手法详卡。
+- **Lively Wallpaper 属性联动**：新增 `web/LivelyProperties.json` 与 `livelyPropertyListener()`，可在 Lively 中直接切换主题、性能与转速。
+
+### 优化与变更（Changed / Performance）
+- **前端原生 ES Modules 模块化重构**：拆分单文件 `index.html` 为 `web/css/style.css`、`web/data/*.json` 与 `web/js/` 8 个职责清晰的模块，无需打包器即可静态直跑。
+- **零显存泄漏**：12 经络几何体、辉光包络、粒子流与穴位锚点一次性预建池化，切换时辰/经络 0 次未释放几何体分配。
+- **离屏星云烘焙（`nebula-baker.js`）**：将复杂 FBM/Ridge 星云烘焙至离屏 `RenderTarget` 缓存，大幅降低每帧片段着色器负载。
+- **自适应脏帧率（Adaptive FPS）**：移除 `preserveDrawingBuffer: true`；交互/动画期 60 FPS，静置 2 秒后平滑降至 24 FPS（省电档 15 FPS），并监听 `visibilitychange` 实现后台 0 定时器空转。
+- **1Hz DOM 节流**：时钟与进度条严格按整秒变化更新 `textContent` / CSS 变量。
+- **移除旧版 `src/ZiwuMeridianClock/` C# 目录**（已在 `archive/v0.1` 完整保留）。
+
 ## [1.1.0] - 2026-10-20
 
 ### 新增
-- 信息面板新增 **当令要义**：一句话说明当令经络的核心养生思路，例如“胃主受纳，早餐最易消化吸收”。
-- 宜忌分为三组：**宜做** 3 条、**宜食** 2 条、**忌** 3 条，每条都附一句简短理由。
-- 新增 **养生穴位**：每个时辰推荐 1 个位于当令经络上的穴位，并注明简单的按揉方法，例如辰时足三里、子时风池。
-- 面板底部新增免责提示：“以上为传统养生参考，不能替代医疗诊断”。
-
-### 变更
-- **十二时辰宜忌全部重写**：各时辰之间不再重复，内容都与当令经络的生理特点相关。
-- 信息面板宽度从 288px 加宽到 340px，并重新调整了排版和字号层级。
-- 版本号升级为 1.1.0（程序集、清单、LivelyInfo）。
-- README 更新了面板截图、桌面预览和十二时辰对照表。
+- 信息面板新增 **当令要义**、**宜做 3 条 / 宜食 2 条 / 忌 3 条**、**养生穴位**与免责提示。
+- 信息面板加宽至 340px，十二时辰宜忌全部重写且互不重复。
 
 ## [1.0.0] - 2026-10-20
 
-First public release. 首个正式版。
+First public release. 首个正式版（.NET 8 WinForms + WebView2 + Three.js）。
 
-### Added
-- **Holographic 3D body.** A translucent human model (based on the MakeHuman CC0 mesh, re-posed with palms forward) with soft key light, rim light, jade-like translucency, near/far depth shading and smooth crease darkening, plus a ground light disc and contact shadow.
-- **Twelve meridians on the body.** All 12 regular meridians are traced on the surface as raised, shaded 3D tubes in their own colours, bilateral and following their textbook routes.
-  - The meridian ruling the current Beijing-time 时辰 is shown as a gold glowing tube with particles flowing in the correct direction, traveling pulses and pulsing acupoints.
-  - Depth-aware x-ray: parts of a meridian behind the body stay visible at a reduced intensity (about 30%; the ruling meridian about 45%).
-- **Particle star-ring dial**:
-  - about 32,000 GPU particles forming a stardust band and interwoven energy strands;
-  - 12 constellation-style 时辰 nodes with branch characters and time ranges;
-  - a dense, fast golden stream on the active segment;
-  - a fine 24-hour scale;
-  - a comet time pointer with a long tail and HH:MM tag;
-  - a cyan seconds spark.
-- **Glassmorphism info panel**: Beijing time, date, ruling meridian, route (start/end acupoints, direction), period progress, five 宜 and five 忌 items per 时辰, and a colour legend.
-- **Continuous 360° body rotation**, with speed options 90 s / 60 s / 30 s per turn or stopped facing front (`?spin=`, tray menu).
-- **Windows desktop app** (`ZiwuMeridianClock.exe`, .NET 8 WinForms + WebView2, single self-contained file):
-  - Live wallpaper behind the desktop icons using the WorkerW technique, including the Windows 11 24H2+ Progman/DefView layout.
-  - A bottom-most click-through fallback window.
-  - Automatic re-embedding after an Explorer restart, display or DPI change, or resume from sleep.
-  - Rendering pauses while a fullscreen app or game is in front, when hidden, or on the lock screen; frame rate drops on battery or in battery saver.
-  - Tray menu: 显示/隐藏, 开机自启 (HKCU Run), 画质 高/中/低, 旋转速度, all monitors, pause on fullscreen, display mode, 安全模式, open log folder, 退出.
-  - Single-instance guard, a WebView2 runtime check with download link, logging to `%LOCALAPPDATA%\ZiwuMeridianClock\log.txt`, and settings in `settings.json`.
-- **Responsive layout** for 1366×768 through 4K and high-DPI or ultrawide screens, respecting the taskbar work area. The left ~40% of the screen stays clear for desktop icons.
-- **Quality levels**:
-  - 高: 30 fps, full particles, MSAA ×4;
-  - 中: 24 fps, 60% particles, FXAA;
-  - 低: 15 fps, 35% particles, FXAA.
-- **Offline**: all assets are local, including subsetted Noto CJK fonts and the vendored three.js.
-- **Lively Wallpaper fallback**: `web/` folder with `LivelyInfo.json`.
-
-### Fixed
-- **Flickering black blotches on some GPUs.** The cause was z-fighting between the depth pre-pass and the hologram surface, made worse by MSAA. Fixes:
-  - polygon offset on the depth pre-pass and an identical vertex transform in both passes;
-  - tighter near/far planes;
-  - guards against NaN/Inf in every shader (normalize/pow/clamp);
-  - meridian polylines cleaned (duplicate points and reversal spikes removed) and tube geometry scanned for bad values;
-  - a NaN/Inf scrub pass before bloom;
-  - softened crease darkening;
-  - MSAA only on 高.
-- **Discordant flickering rim.** Removed the per-frame random sparkle, softened and lowered the fresnel rim, slowed the scanlines, made the point twinkle gentler, and reduced the wireframe.
-- The ruling meridian is no longer hidden when the body faces away.
-- The 子 time label no longer touches the head, the bottom "12" numeral no longer sits under the taskbar, and the active node is no longer drowned out by its glow.
-
-### Debug
-- `?safe=1` (or tray → 高级 → 安全模式) disables crease darkening, MSAA and bloom to help isolate GPU-specific problems.
-- `?nancheck=1` reports NaN/Inf pixel counts of the scene render target.
-
-[Unreleased]: https://github.com/jeson998/ziwu-meridian-clock/compare/v1.1.0...HEAD
+[Unreleased]: https://github.com/jeson998/ziwu-meridian-clock/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/jeson998/ziwu-meridian-clock/compare/v0.1.0...v0.2.0
 [1.1.0]: https://github.com/jeson998/ziwu-meridian-clock/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/jeson998/ziwu-meridian-clock/releases/tag/v1.0.0
