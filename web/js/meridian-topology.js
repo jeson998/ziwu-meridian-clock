@@ -437,16 +437,23 @@ export function anatomicalRadiusAt(pos) {
 }
 
 /**
- * Per-vertex bloom attenuation for dense small-scale regions (face, fingers, toes)
- * to preserve razor-sharp filament definition without whiteout clipping.
+ * Per-vertex bloom attenuation for dense small-scale & multi-branch convergence regions
+ * (face, fingers, toes, and Bladder sacral 4-line Eight-Liao zone) to prevent whiteout clipping.
  */
-export function regionAttenAt(pos) {
+export function regionAttenAt(pos, meridianKey = null) {
   const ax = Math.abs(pos.x);
   const y = pos.y;
   const head = smoothstep(13.6, 14.8, y);
   const hand = smoothstep(2.65, 3.45, ax) * (1.0 - smoothstep(8.1, 9.6, y));
   const foot = 1.0 - smoothstep(0.45, 1.35, y);
-  const dense = Math.max(head * 0.42, hand * 0.30, foot * 0.28);
+  let dense = Math.max(head * 0.42, hand * 0.30, foot * 0.28);
+
+  // Bladder (BL) lumbar-sacral Eight-Liao convergence: 4 parallel dorsal trunks pack tightly at y ∈ [7.0, 10.6]
+  if (meridianKey === "BL") {
+    const sacralY = smoothstep(6.8, 7.8, y) * (1.0 - smoothstep(9.4, 10.8, y));
+    const sacralX = 1.0 - smoothstep(0.9, 1.65, ax);
+    dense = Math.max(dense, sacralY * sacralX * 0.56);
+  }
   return 1.0 - dense;
 }
 

@@ -66,7 +66,8 @@ function buildVariableTubeGeometry(
   radiusScale = 1.0,
   fixedRadius = null,
   bodyNormalFn = null,
-  surfaceOffset = 0.004
+  surfaceOffset = 0.004,
+  meridianKey = null
 ) {
   const frames = curve.computeFrenetFrames(tubularSegments, false);
   const ringPts = [];
@@ -109,7 +110,7 @@ function buildVariableTubeGeometry(
     const gU = uStart + frac * (uEnd - uStart);
     const aLen = arcOffset + cumLen[i];
     const localR = (fixedRadius !== null ? fixedRadius : anatomicalRadiusAt(P)) * radiusScale;
-    const atten = fixedRadius !== null ? 1.0 : regionAttenAt(P);
+    const atten = fixedRadius !== null ? 1.0 : regionAttenAt(P, meridianKey);
 
     for (let j = 0; j <= radialSegments; j++) {
       const vFrac = j / radialSegments;
@@ -674,7 +675,7 @@ export class BodyRenderer {
         vDens = aDens;
 
         float roleBoost = aRole > 1.5 ? 4.2 : (aRole > 0.5 ? 2.8 : 0.0);
-        float sz = (4.6 + roleBoost + totalFlash * 7.2 + rippleActive * 7.5) * mix(0.68, 1.0, aDens);
+        float sz = (4.6 + roleBoost + totalFlash * 7.0 + rippleActive * 7.2) * mix(0.42, 1.0, aDens);
         gl_PointSize = sz * uS;
       }
     `;
@@ -794,6 +795,7 @@ export class BodyRenderer {
         uniforms: {
           uT: this.sharedUniforms.uT,
           uCycle: this.sharedUniforms.uCycle,
+          uCamD: this.sharedUniforms.uCamD,
           uBgOpacity: this.sharedUniforms.uBgOpacity,
           uBgRadiusScale: this.sharedUniforms.uBgRadiusScale,
           uBaseCol: { value: new THREE.Color(baseColorHex).multiplyScalar(0.86) },
@@ -805,7 +807,7 @@ export class BodyRenderer {
         vertexShader: coreVS,
         fragmentShader: `
           precision highp float;
-          uniform float uT, uCycle, uBgOpacity, uActive, uFar;
+          uniform float uT, uCycle, uCamD, uBgOpacity, uActive, uFar;
           uniform vec3 uBaseCol, uActiveMain, uActiveHot;
           varying float vGlobalU;
           varying float vArcLen;
@@ -822,13 +824,19 @@ export class BodyRenderer {
             float farDim = uFar > 0.5 ? 0.30 : 1.0;
             vec3 dimCol = uBaseCol * uBgOpacity * farDim * (0.48 + 0.72 * dLight * dLight) * (0.55 + 0.45 * f) * vRegAtten;
 
-            // Active meridian: View-independent Directional Micro-Chevrons (› › ›)
-            // radialEdge = 0 at center spine facing viewer, 1 at left/right silhouette edges -> sharp forward '>'!
+            // Distance-adaptive 3x harmonic Directional Micro-Chevrons (› › ›):
+            // Panorama (large uCamD): crisp macro-readable 0.60-pitch arrowheads
+            // Macro close-up (small uCamD): ultra-fine 0.20-pitch filigree chevrons (zero zoom swim!)
             float radialEdge = sqrt(max(0.0, 1.0 - f * f));
-            float chevronPitch = 0.20;
-            float chevPhase = fract((vArcLen - uT * 0.90 + radialEdge * 0.13) / chevronPitch);
-            float chevRamp = max(smoothstep(0.16, 0.86, chevPhase), 1e-4);
-            float chevron = pow(chevRamp, 2.6) * (1.0 - smoothstep(0.86, 0.97, chevPhase));
+            float macroMix = smoothstep(32.0, 14.0, uCamD);
+
+            float phFine = fract((vArcLen - uT * 0.90 + radialEdge * 0.13) / 0.20);
+            float chevFine = pow(max(smoothstep(0.16, 0.86, phFine), 1e-4), 2.6) * (1.0 - smoothstep(0.86, 0.97, phFine));
+
+            float phPano = fract((vArcLen - uT * 0.90 + radialEdge * 0.32) / 0.60);
+            float chevPano = pow(max(smoothstep(0.28, 0.84, phPano), 1e-4), 2.4) * (1.0 - smoothstep(0.84, 0.95, phPano));
+
+            float chevron = mix(chevPano, chevFine, macroMix);
 
             // Primary Qi Surge Comet ("锋矢游龙") along global arc-length [0 -> 1]
             float cometU = clamp((uCycle - ${BEATS.ORIGIN_END.toFixed(3)}) / ${(BEATS.FLOW_END - BEATS.ORIGIN_END).toFixed(3)}, 0.0, 1.0);
@@ -841,14 +849,15 @@ export class BodyRenderer {
             float comet = flowWindow * tipMask * tailDecay;
             float cometTip = flowWindow * exp(-pow((distBehind - 0.006) / 0.018, 2.0));
 
-            // Sculptural subcutaneous jade conduit + razor-crisp chevrons + controlled molten comet
+            // Sculptural subcutaneous jade conduit + high-contrast directional chevrons + controlled molten comet
             float cylCore = 0.36 + 0.64 * f;
-            vec3 baseStream = uActiveMain * (0.24 + 0.18 * dLight) * cylCore;
-            vec3 chevLight = mix(uActiveMain, uActiveHot, 0.72) * chevron * (0.48 + comet * 0.56);
-            vec3 cometLight = mix(uActiveMain, uActiveHot, 0.35 + 0.50 * cometTip) * (comet * 0.54 + cometTip * 0.44);
+            float baseMod = mix(0.64 + 0.36 * chevPano, 1.0, macroMix);
+            vec3 baseStream = uActiveMain * (0.20 + 0.16 * dLight) * cylCore * baseMod;
+            vec3 chevLight = mix(uActiveMain, uActiveHot, mix(0.82, 0.72, macroMix)) * chevron * (mix(0.64, 0.48, macroMix) + comet * 0.50);
+            vec3 cometLight = mix(uActiveMain, uActiveHot, 0.32 + 0.46 * cometTip) * (comet * 0.48 + cometTip * 0.38);
 
-            vec3 actCol = clamp((baseStream + chevLight + cometLight) * vRegAtten, vec3(0.0), vec3(1.15));
-            if (uFar > 0.5) actCol *= 0.30;
+            vec3 actCol = clamp((baseStream + chevLight + cometLight) * vRegAtten, vec3(0.0), vec3(1.05));
+            if (uFar > 0.5) actCol *= 0.28;
 
             gl_FragColor = vec4(mix(dimCol, actCol, uActive), 1.0);
           }
@@ -867,6 +876,7 @@ export class BodyRenderer {
         uniforms: {
           uT: this.sharedUniforms.uT,
           uCycle: this.sharedUniforms.uCycle,
+          uCamD: this.sharedUniforms.uCamD,
           uActiveGlow: this.sharedUniforms.uActiveGlow,
           uActiveHot: this.sharedUniforms.uActiveHot,
           uFar: { value: isFar ? 1.0 : 0.0 },
@@ -891,7 +901,7 @@ export class BodyRenderer {
             float cometU = clamp((uCycle - ${BEATS.ORIGIN_END.toFixed(3)}) / ${(BEATS.FLOW_END - BEATS.ORIGIN_END).toFixed(3)}, 0.0, 1.0);
             float flowWindow = smoothstep(0.11, 0.15, uCycle) * (1.0 - smoothstep(0.79, 0.86, uCycle));
             float distBehind = cometU - aGlobalU;
-            float swell = flowWindow * exp(-pow(distBehind / 0.045, 2.0)) * aBaseR * 0.65;
+            float swell = flowWindow * exp(-pow(distBehind / 0.045, 2.0)) * aBaseR * 0.52 * aRegionAtten;
 
             vec3 p = position + normal * swell;
             vec4 mv = modelViewMatrix * vec4(p, 1.0);
@@ -903,7 +913,7 @@ export class BodyRenderer {
         `,
         fragmentShader: `
           precision highp float;
-          uniform float uT, uCycle, uFar;
+          uniform float uT, uCycle, uCamD, uFar;
           uniform vec3 uActiveGlow, uActiveHot;
           varying float vGlobalU;
           varying float vArcLen;
@@ -916,12 +926,16 @@ export class BodyRenderer {
             float f = clamp(abs(dot(N, vV)), 0.0, 1.0);
             float softEdge = pow(max(f, 1e-4), 1.85);
             float radialEdge = sqrt(max(0.0, 1.0 - f * f));
+            float macroMix = smoothstep(32.0, 14.0, uCamD);
 
-            // Prominent directional feather chevrons along the outer glow sheath
-            float chevronPitch = 0.20;
-            float chevPhase = fract((vArcLen - uT * 0.90 + radialEdge * 0.16) / chevronPitch);
-            float chevRamp = max(smoothstep(0.14, 0.85, chevPhase), 1e-4);
-            float chevron = pow(chevRamp, 2.5) * (1.0 - smoothstep(0.85, 0.97, chevPhase));
+            // Distance-adaptive directional feather chevrons along the outer glow sheath
+            float phFine = fract((vArcLen - uT * 0.90 + radialEdge * 0.16) / 0.20);
+            float chevFine = pow(max(smoothstep(0.14, 0.85, phFine), 1e-4), 2.5) * (1.0 - smoothstep(0.85, 0.97, phFine));
+
+            float phPano = fract((vArcLen - uT * 0.90 + radialEdge * 0.36) / 0.60);
+            float chevPano = pow(max(smoothstep(0.24, 0.82, phPano), 1e-4), 2.2) * (1.0 - smoothstep(0.82, 0.95, phPano));
+
+            float chevron = mix(chevPano, chevFine, macroMix);
 
             float cometU = clamp((uCycle - ${BEATS.ORIGIN_END.toFixed(3)}) / ${(BEATS.FLOW_END - BEATS.ORIGIN_END).toFixed(3)}, 0.0, 1.0);
             float flowWindow = smoothstep(0.11, 0.145, uCycle) * (1.0 - smoothstep(0.79, 0.87, uCycle));
@@ -931,11 +945,13 @@ export class BodyRenderer {
             float comet = flowWindow * tipMask * tailDecay;
             float cometTip = flowWindow * exp(-pow((distBehind - 0.008) / 0.022, 2.0));
 
-            vec3 col = mix(uActiveGlow, uActiveHot, clamp(cometTip * 0.58 + chevron * 0.34, 0.0, 1.0));
-            float alpha = (0.055 + chevron * 0.24 + comet * 0.28 + cometTip * 0.22) * softEdge * vRegAtten;
-            if (uFar > 0.5) alpha *= 0.28;
+            vec3 col = mix(uActiveGlow, uActiveHot, clamp(cometTip * 0.52 + chevron * 0.42, 0.0, 1.0));
+            // Quadratic vRegAtten on outer glow prevents sacral 4-line additive blowout
+            float envAtten = vRegAtten * vRegAtten;
+            float alpha = (0.045 + chevron * mix(0.32, 0.22, macroMix) + comet * 0.22 + cometTip * 0.18) * softEdge * envAtten;
+            if (uFar > 0.5) alpha *= 0.26;
 
-            gl_FragColor = vec4(clamp(col * alpha, vec3(0.0), vec3(0.82)), 1.0);
+            gl_FragColor = vec4(clamp(col * alpha, vec3(0.0), vec3(0.68)), 1.0);
           }
         `,
       });
@@ -1129,7 +1145,8 @@ export class BodyRenderer {
           1.0,
           null,
           normalFn,
-          0.005
+          0.005,
+          k
         );
         const matFront = makeCoreMat(mInfo.color, false);
         const matFar = makeCoreMat(mInfo.color, true);
@@ -1153,7 +1170,8 @@ export class BodyRenderer {
           2.65,
           null,
           normalFn,
-          0.005
+          0.005,
+          k
         );
         const gFront = new THREE.Mesh(glowGeo, makeGlowMat(false));
         const gFar = new THREE.Mesh(glowGeo, makeGlowMat(true));
@@ -1224,18 +1242,34 @@ export class BodyRenderer {
         else if (a.code === meta.endCode) role = 3.0;
         roleArr.push(role);
 
+        // Count bilateral neighbors across ALL anchors of this meridian (left + right + inner/outer branches) within 1.15 units
         let closeCount = 0;
         for (let j = 0; j < anchors.length; j++) {
           if (j === idx) continue;
-          if (a.localPos.distanceTo(anchors[j].localPos) < 0.85) closeCount++;
+          if (a.localPos.distanceTo(anchors[j].localPos) < 1.15) closeCount++;
         }
         const isDenseZone =
           a.localPos.y > 13.7 ||
           (Math.abs(a.localPos.x) > 2.2 && a.localPos.y < 8.8) ||
           a.localPos.y < 1.1;
-        let dens = closeCount >= 3 ? 0.34 : closeCount === 2 ? 0.48 : closeCount === 1 ? 0.68 : 0.90;
-        if (isDenseZone) dens = Math.min(dens, 0.56);
-        if (role > 0.5) dens = Math.max(dens, 0.94);
+        let dens =
+          closeCount >= 6
+            ? 0.16
+            : closeCount >= 4
+            ? 0.21
+            : closeCount === 3
+            ? 0.30
+            : closeCount === 2
+            ? 0.44
+            : closeCount === 1
+            ? 0.66
+            : 0.90;
+        if (isDenseZone) dens = Math.min(dens, 0.54);
+        // Bladder sacral Eight-Liao region (BL27–BL35): clamp tightly so bilateral 4-line convergence never blooms white
+        if (k === "BL" && a.localPos.y >= 7.1 && a.localPos.y <= 9.9 && Math.abs(a.localPos.x) < 1.35) {
+          dens = Math.min(dens, 0.18);
+        }
+        if (role > 0.5) dens = Math.max(dens, 0.92);
         densArr.push(dens);
       });
 
@@ -1290,9 +1324,52 @@ export class BodyRenderer {
       };
     }
 
+    // 7) Shared Beat 4 Handoff Endpoint Breathing Ring Shader (panorama visibility for fingertip/toe handoff!)
+    this.handoffRingMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      depthTest: false,
+      blending: THREE.AdditiveBlending,
+      uniforms: {
+        uT: this.sharedUniforms.uT,
+        uCycle: this.sharedUniforms.uCycle,
+        uBridgeCol: this.sharedUniforms.uBridgeCol,
+        uHot: this.sharedUniforms.uActiveHot,
+      },
+      vertexShader: `
+        varying vec2 vUv;
+        void main() {
+          vUv = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+        }
+      `,
+      fragmentShader: `
+        precision highp float;
+        uniform float uT, uCycle;
+        uniform vec3 uBridgeCol, uHot;
+        varying vec2 vUv;
+        void main() {
+          float win = smoothstep(0.81, 0.85, uCycle) * (1.0 - smoothstep(0.96, 1.0, uCycle));
+          if (win < 0.005) discard;
+          vec2 p = vUv * 2.0 - 1.0;
+          float r = length(p);
+          if (r > 1.0) discard;
+
+          float phase = fract((uCycle - 0.82) * 5.5);
+          float ringR = mix(0.18, 0.88, phase);
+          float ring = exp(-pow((r - ringR) * 14.0, 2.0)) * (1.0 - phase);
+          float core = exp(-r * r * 14.0) * 0.55;
+          vec3 col = mix(uBridgeCol, uHot, core);
+          gl_FragColor = vec4(col * (ring * 0.92 + core) * win * smoothstep(1.0, 0.72, r), 1.0);
+        }
+      `,
+    });
+    const handoffRingGeo = new THREE.PlaneGeometry(0.92, 0.92);
+
     // Pass 2: Build Beat 4 Handoff Qi-Bridges (Current End Acupoint -> Next Shichen Start Acupoint)
     for (const k of order) {
       const pool = this.meridianPools[k];
+      pool.handoffRings = [];
       const meta = pool.meta;
       const curEnd = endPointsByKey[k];
       const nextStart = startPointsByKey[meta.nextKey];
@@ -1312,24 +1389,35 @@ export class BodyRenderer {
           mid.x *= 0.45;
           mid.z = Math.min(mid.z, 0.15);
         } else {
-          // Graceful arched luminous qi-bridge between adjacent hand/foot/face acupoints
+          // Pronounced arched luminous qi-bridge clearly visible even at full-body panorama distance
           const nA = this._nearestBodyNormal(pA);
           const nB = this._nearestBodyNormal(pB);
           const avgN = nA.add(nB).normalize();
-          const lift = Math.min(0.68, Math.max(0.36, dist * 0.62));
+          const lift = Math.min(0.88, Math.max(0.48, dist * 0.78));
           mid.addScaledVector(avgN, lift);
-          // Slight downward/outward flourish for fingertip bridges so arc reads clearly at panorama scale
+          // Graceful outward/downward flourish for fingertip & toe bridges so arc reads unmistakably
           if (Math.abs(pA.x) > 2.4 && pA.y < 8.5) {
-            mid.y -= 0.24;
-            mid.x += Math.sign(pA.x) * 0.18;
+            mid.y -= 0.42;
+            mid.x += Math.sign(pA.x) * 0.30;
+          } else if (pA.y < 1.2) {
+            mid.y += 0.26;
           }
         }
         const bridgeCurve = new THREE.QuadraticBezierCurve3(pA.clone(), mid, pB.clone());
-        const bSegs = Math.max(20, Math.round(bridgeCurve.getLength() * 14));
-        const bGeo = buildVariableTubeGeometry(bridgeCurve, bSegs, 6, 0.0, 1.0, 0.0, 1.0, 0.021);
+        const bSegs = Math.max(24, Math.round(bridgeCurve.getLength() * 16));
+        const bGeo = buildVariableTubeGeometry(bridgeCurve, bSegs, 6, 0.0, 1.0, 0.0, 1.0, 0.028);
         const bMesh = new THREE.Mesh(bGeo, this.handoffBridgeMat);
         bMesh.renderOrder = 8.2;
         pool.activeOnlyGroup.add(bMesh);
+
+        // Breathing handoff ripple rings at both current End & next Start acupoints
+        for (const ep of [pA, pB]) {
+          const ringMesh = new THREE.Mesh(handoffRingGeo, this.handoffRingMat);
+          ringMesh.position.copy(ep);
+          ringMesh.renderOrder = 8.6;
+          pool.activeOnlyGroup.add(ringMesh);
+          pool.handoffRings.push(ringMesh);
+        }
       }
     }
   }
@@ -1528,11 +1616,14 @@ export class BodyRenderer {
     this.currentCycleU = cycleU;
     this.sharedUniforms.uCycle.value = cycleU;
 
-    // Billboard internal organ qi-sea core toward camera (ensure world matrix reflects latest yaw)
+    // Billboard internal organ qi-sea core & Beat 4 handoff rings toward camera
     this.body.updateMatrixWorld();
     const pool = this.activeKey ? this.meridianPools[this.activeKey] : null;
     if (pool && pool.organCore) {
       pool.organCore.lookAt(camera.position);
+    }
+    if (pool && pool.handoffRings && cycleU >= 0.80) {
+      for (const rm of pool.handoffRings) rm.lookAt(camera.position);
     }
 
     if (this.halo) {
