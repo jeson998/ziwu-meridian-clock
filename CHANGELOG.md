@@ -5,6 +5,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-11-29
+
+### 新增与核心重塑（Added / Major Upgrade）
+- **「气血周天·循经导引」纯 GPU 核心经脉流向动画引擎（`meridian-topology.js` + `body-renderer.js`）**：
+  - **解剖流向数据校准**：内置全 12 经 50 条分段流向自动核验与拓扑归一化，严格遵循《灵枢·经脉》手三阴胸走手、手三阳手走头、足三阳头走足、足三阴足走腹胸生理流向，确保 100% 顺向零倒流；
+  - **全经连续弧长拼接（Global Arc-Length Continuity）**：彻底废除每段各自循环的旧架构，将每条经脉主干与分叉支脉（膀胱经背部双排并进汇合委中、胃经颌面分流、胆经环跳分支等）无缝烘焙为统一的全局归一化弧长 `aGlobalU ∈ [0, 1]`，左右双侧镜像同步贯通；
+  - **三层纯 GPU 顺向气血视觉（零 CPU 粒子循环）**：删除旧版 CPU `Points` 坐标遍历与 `needsUpdate` 上传，升级为（1）**解剖学可变径皮下玉脉**（躯干大腿温润 `r≈0.016` → 手足颜面渐细如金丝毫芒 `r≈0.006`）；（2）**视角无关脉内顺向微流羽矢（`› › ›`）**，任何瞬间甚至静态截图都能 0.2 秒看清流向；（3）**8.0 秒「锋矢游龙」主气血领航波**（锐利聚光锋芒 + 约 26% 经脉全长丝绸指数衰减拖尾 + 脉管能量搏动）；
+  - **四拍中医完整叙事仪轨**：① 脏腑气海生发与体内流光虚线渡气（`0.00→0.14`）→ ② 循经流注锋矢贯通（`0.14→0.78`）→ ③ 气归止穴共振（`0.78→0.84`）→ ④ 止穴交经接气桥连向下一时辰起穴（`0.84→1.00`），舞台底部同步浮现四拍实时导引胶囊；
+  - **「气至穴明」多米诺逐穴点亮 + 三大地标轻签（`landmark-overlay.js`）**：穴位绑定精确到达相位 `aHitU`，锋芒波头滑过瞬间精准触发水波扩散光环与星核点亮；全景态自动投影 `起 · <起穴>`、`★ <当令要穴>`、`止 · <止穴>` 三大地标轻签（纯 `translate3d` 零重排、双列防重叠算法、支持隐藏与点击推镜）。
+- **「微丝净空模式」默认启用与顶栏导引控制**：默认将非当令 11 经脉压细并降透至 `7.5%` 极细暗丝轮廓，信噪比提升 5 倍；顶栏新增 `微丝 / 独显 / 全览` 三态切换、`↻ 重播`（含快捷键 `R`）、`轻签` 开关与 `环绕` 切换（遵循无障碍 `role="toolbar"` 与 roving tabindex 规范）。
+- **十二经「智能最佳观赏朝向（Smart Meridian Yaw）」+ 全程 60 FPS**：为 12 经配置专属最佳观赏方位角（如申时膀胱经自动平滑旋至 `158°` 背斜侧、胆经/三焦经 `-55°`、手三阳 `-38°`、胃/脾/肾/手三阴 `-18°`）；应用模式默认「智能定角 + ±5° 轻柔呼吸微摆」，高帧/均衡档取消静置 24 FPS 锁帧，全程保持 **60 FPS** 极致丝滑（省电档 30 FPS，隐藏/遮挡仍保持 0 FPS 零功耗挂起）。
+
 ## [0.2.0] - 2026-11-28
 
 > 注：第一代 `.NET 8 WinForms + WebView2` 桌面壁纸版基线已完整归档至永久分支 `archive/v0.1` 与标签 `v0.1.0`。
@@ -42,7 +54,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 First public release. 首个正式版（.NET 8 WinForms + WebView2 + Three.js）。
 
-[Unreleased]: https://github.com/jeson998/ziwu-meridian-clock/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/jeson998/ziwu-meridian-clock/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/jeson998/ziwu-meridian-clock/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/jeson998/ziwu-meridian-clock/compare/v0.1.0...v0.2.0
 [1.1.0]: https://github.com/jeson998/ziwu-meridian-clock/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/jeson998/ziwu-meridian-clock/releases/tag/v1.0.0

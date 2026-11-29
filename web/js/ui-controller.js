@@ -1,11 +1,13 @@
 import { THEME_ORDER, THEMES } from "./themes.js";
+import { getBeatState } from "./meridian-topology.js";
 
 const WEEK = "日一二三四五六";
 const p2 = (n) => String(n).padStart(2, "0");
 
 /**
- * Responsive 3-Mode UI Controller + 1Hz DOM Throttle + 67-Acupoint Search & Detail Card
- * Handles App, Widget, and Wallpaper modes plus Rust IPC and Lively Wallpaper property sync.
+ * v0.3.0 Responsive 3-Mode UI Controller + 1Hz DOM Throttle + 4-Beat Live Guided Qi Bar
+ * Handles App, Widget, and Wallpaper modes, background meridian layer modes, replay/labels,
+ * toolbar roving-tabindex fallback, Rust IPC, and Lively Wallpaper property sync.
  */
 export class UIController {
   constructor(ziwuData, acupoints, callbacks) {
@@ -16,13 +18,18 @@ export class UIController {
     this.lastSecKey = "";
     this.lastRenderedMeridian = null;
     this.lastIsManual = null;
+    this.lastBeatKey = null;
+    this.lastBeatIdx = -1;
     this.selectedAcupointCode = null;
     this.currentTheme = "jade";
     this.currentMode = "app";
+    this.currentBgMode = "hairline";
+    this.labelsEnabled = true;
     this.wallpaperEnabled = false;
     this.widgetTopmost = false;
 
     this.$ = {
+      topbar: document.getElementById("topbar"),
       clkHm: document.getElementById("clk-hm"),
       clkS: document.getElementById("clk-s"),
       date: document.getElementById("date"),
@@ -44,9 +51,14 @@ export class UIController {
       xueName: document.getElementById("xue-name"),
       xueHow: document.getElementById("xue-how"),
       legend: document.getElementById("legend"),
+      beatBar: document.getElementById("beat-bar"),
+      beatSteps: Array.from(document.querySelectorAll("#beat-bar .beat-step")),
+      beatProg: document.getElementById("beat-prog"),
       previewBanner: document.getElementById("preview-banner"),
       previewLabel: document.getElementById("preview-label"),
       btnReturnLive: document.getElementById("btn-return-live"),
+      btnReplay: document.getElementById("btn-replay"),
+      btnLabels: document.getElementById("btn-labels"),
       btnSpin: document.getElementById("btn-spin"),
       btnReset: document.getElementById("btn-reset"),
       btnWidget: document.getElementById("btn-widget"),
@@ -73,6 +85,7 @@ export class UIController {
     this._buildLegend();
     this._renderAcupointList("");
     this._bindEvents();
+    this._installToolbarRovingFallback();
   }
 
   postHostIpc(obj) {
@@ -83,6 +96,37 @@ export class UIController {
         window.chrome.webview.postMessage(obj);
       }
     } catch (_) {}
+  }
+
+  _installToolbarRovingFallback() {
+    // Only install roving-tabindex fallback when native HTML focusgroup is unavailable
+    if (!this.$.topbar || "focusGroup" in HTMLElement.prototype) return;
+    const bar = this.$.topbar;
+    const items = Array.from(bar.querySelectorAll("button, input"));
+    if (!items.length) return;
+    items.forEach((el, i) => (el.tabIndex = i === 0 ? 0 : -1));
+    bar.addEventListener("focusin", ({ target }) => {
+      if (items.includes(target)) {
+        items.forEach((el) => (el.tabIndex = el === target ? 0 : -1));
+      }
+    });
+    bar.addEventListener("keydown", (e) => {
+      if (document.activeElement?.tagName === "INPUT" && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
+        return; // Allow text cursor navigation inside quick-search
+      }
+      const rtl = getComputedStyle(bar).direction === "rtl";
+      const idx = items.indexOf(document.activeElement);
+      if (idx < 0) return;
+      let nextIdx = -1;
+      if (e.key === "ArrowRight") nextIdx = (idx + (rtl ? -1 : 1) + items.length) % items.length;
+      else if (e.key === "ArrowLeft") nextIdx = (idx + (rtl ? 1 : -1) + items.length) % items.length;
+      else if (e.key === "Home") nextIdx = 0;
+      else if (e.key === "End") nextIdx = items.length - 1;
+      if (nextIdx >= 0) {
+        e.preventDefault();
+        items[nextIdx].focus();
+      }
+    });
   }
 
   _buildLegend() {
@@ -115,9 +159,26 @@ export class UIController {
       });
     });
 
+    // Background meridian layer pills (hairline / solo / all)
+    document.querySelectorAll("[data-bg-btn]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const mode = btn.dataset.bgBtn;
+        this.cb.onSetBgMode?.(mode);
+      });
+    });
+
     // Panel tabs
     document.querySelectorAll("[data-tab]").forEach((btn) => {
       btn.addEventListener("click", () => this.switchTab(btn.dataset.tab));
+    });
+
+    this.$.btnReplay?.addEventListener("click", () => {
+      this.cb.onReplay?.();
+    });
+
+    this.$.btnLabels?.addEventListener("click", () => {
+      const on = this.cb.onToggleLabels?.();
+      if (typeof on === "boolean") this.setLabelsState(on);
     });
 
     this.$.btnSpin.addEventListener("click", () => {
@@ -139,6 +200,7 @@ export class UIController {
     this.$.btnWallpaper.addEventListener("click", () => {
       this.wallpaperEnabled = !this.wallpaperEnabled;
       this.$.btnWallpaper.classList.toggle("active", this.wallpaperEnabled);
+      this.$.btnWallpaper.setAttribute("aria-pressed", String(this.wallpaperEnabled));
       this.postHostIpc({ cmd: "toggle_wallpaper", enabled: this.wallpaperEnabled });
     });
 
@@ -177,7 +239,7 @@ export class UIController {
       this._renderAcupointList(e.target.value);
     });
 
-    // Keyboard shortcut: Ctrl+K focuses search, Escape resets view
+    // Keyboard shortcuts: Ctrl+K focuses search, R replays qi cycle, Escape resets view
     window.addEventListener("keydown", (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
@@ -185,6 +247,14 @@ export class UIController {
       } else if (e.key === "Escape") {
         this.$.searchPop.classList.remove("open");
         this.cb.onResetView();
+      } else if (
+        e.key.toLowerCase() === "r" &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        document.activeElement?.tagName !== "INPUT"
+      ) {
+        this.cb.onReplay?.();
       }
     });
 
@@ -288,10 +358,29 @@ export class UIController {
     this.currentTheme = themeId;
     document.documentElement.setAttribute("data-theme", themeId);
     document.querySelectorAll("[data-theme-btn]").forEach((b) => {
-      b.classList.toggle("active", b.dataset.themeBtn === themeId);
+      const on = b.dataset.themeBtn === themeId;
+      b.classList.toggle("active", on);
+      b.setAttribute("aria-pressed", String(on));
     });
     if (this.$.wbTheme && THEMES[themeId]) {
       this.$.wbTheme.textContent = THEMES[themeId].shortLabel;
+    }
+  }
+
+  setBgModeUI(mode) {
+    this.currentBgMode = mode;
+    document.querySelectorAll("[data-bg-btn]").forEach((b) => {
+      const on = b.dataset.bgBtn === mode;
+      b.classList.toggle("active", on);
+      b.setAttribute("aria-pressed", String(on));
+    });
+  }
+
+  setLabelsState(enabled) {
+    this.labelsEnabled = !!enabled;
+    if (this.$.btnLabels) {
+      this.$.btnLabels.classList.toggle("active", this.labelsEnabled);
+      this.$.btnLabels.setAttribute("aria-pressed", String(this.labelsEnabled));
     }
   }
 
@@ -303,17 +392,42 @@ export class UIController {
 
   setSpinState(isSpinning) {
     this.$.btnSpin.classList.toggle("active", isSpinning);
-    this.$.btnSpin.textContent = isSpinning ? "自转中" : "已定格";
+    this.$.btnSpin.setAttribute("aria-pressed", String(isSpinning));
   }
 
   syncHostState(st) {
     if (typeof st.wallpaperEnabled === "boolean") {
       this.wallpaperEnabled = st.wallpaperEnabled;
       this.$.btnWallpaper.classList.toggle("active", st.wallpaperEnabled);
+      this.$.btnWallpaper.setAttribute("aria-pressed", String(st.wallpaperEnabled));
     }
     if (typeof st.widgetTopmost === "boolean") {
       this.widgetTopmost = st.widgetTopmost;
       this.$.wbPin.classList.toggle("active", st.widgetTopmost);
+    }
+  }
+
+  /**
+   * Updates the 4-beat live guided qi capsule with minimal DOM writes:
+   * step text only updates on meridian switch; active highlight only on beat transition.
+   */
+  updateBeatBar(key, cycleU) {
+    if (!this.$.beatBar || !key) return;
+    const state = getBeatState(key, cycleU, this.ziwu.meridians);
+    if (key !== this.lastBeatKey) {
+      this.lastBeatKey = key;
+      this.$.beatSteps.forEach((el, i) => {
+        if (state.steps[i]) el.textContent = state.steps[i];
+      });
+    }
+    if (state.beatIdx !== this.lastBeatIdx) {
+      this.lastBeatIdx = state.beatIdx;
+      this.$.beatSteps.forEach((el, i) => {
+        el.classList.toggle("active", i === state.beatIdx);
+      });
+    }
+    if (this.$.beatProg) {
+      this.$.beatProg.style.setProperty("--cycle-p", cycleU.toFixed(4));
     }
   }
 
@@ -402,10 +516,6 @@ export class UIController {
     }
   }
 
-  /**
-   * Strictly 1Hz DOM Throttle (Performance Optimization #4):
-   * Clock, date, and progress bar update ONLY once per whole second via textContent & CSS vars.
-   */
   updateClock1Hz(T, hf, realIdx, fpsDisplay) {
     const secKey = `${T.h}:${T.m}:${T.s}`;
     if (secKey === this.lastSecKey) return;

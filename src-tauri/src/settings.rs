@@ -134,12 +134,12 @@ impl Settings {
         }
     }
 
-    /// Target idle FPS for wallpaper / resting state
+    /// Target FPS for resting / live state (v0.3.0: silky 60 FPS for high/balanced, 30 FPS for eco)
     pub fn idle_fps(&self) -> u32 {
         match self.perf_mode.as_str() {
-            "high" => 30,
-            "eco" => 15,
-            _ => 24,
+            "high" => 60,
+            "eco" => 30,
+            _ => 60,
         }
     }
 }

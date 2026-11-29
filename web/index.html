@@ -10,39 +10,68 @@
 <body class="mode-app">
   <canvas id="gl"></canvas>
   <svg id="dial" viewBox="0 0 1000 1000"></svg>
+  <svg id="landmark-lines" viewBox="0 0 1000 1000" aria-hidden="true"></svg>
+  <div id="landmarks" aria-label="起止与当令要穴地标"></div>
   <svg id="callout" viewBox="0 0 1000 1000"></svg>
 
   <!-- App Mode: Floating Top Pill Toolbar -->
-  <header id="topbar">
+  <header id="topbar" role="toolbar" focusgroup="toolbar wrap" aria-label="经络仪视图与导引控制" aria-controls="gl">
     <div class="brand-chip serif">
       <span class="brand-dot"></span>
-      <span>子午流注 · 经络仪</span>
+      <span>子午流注</span>
     </div>
 
-    <div class="pill-group" role="group" aria-label="主题切换">
-      <button class="pill-btn active" data-theme-btn="jade" title="玄金琉璃">玄金琉璃</button>
-      <button class="pill-btn" data-theme-btn="ink" title="宣纸水墨">宣纸水墨</button>
-      <button class="pill-btn" data-theme-btn="aurora" title="极光星枢">极光星枢</button>
+    <div class="pill-group" role="group" aria-label="东方主题切换">
+      <button type="button" class="pill-btn active" data-theme-btn="jade" aria-pressed="true" title="玄金琉璃">琉璃</button>
+      <button type="button" class="pill-btn" data-theme-btn="ink" aria-pressed="false" title="宣纸水墨">水墨</button>
+      <button type="button" class="pill-btn" data-theme-btn="aurora" aria-pressed="false" title="极光星枢">极光</button>
     </div>
+
+    <span class="tb-sep" role="separator" aria-orientation="vertical"></span>
+
+    <div class="pill-group" role="group" aria-label="背景经脉图层">
+      <button type="button" class="pill-btn active" data-bg-btn="hairline" aria-pressed="true" title="微丝净空：其余11经压暗为极细轮廓（默认）">微丝</button>
+      <button type="button" class="pill-btn" data-bg-btn="solo" aria-pressed="false" title="独显本经：隐藏其余11条非当令经脉">独显</button>
+      <button type="button" class="pill-btn" data-bg-btn="all" aria-pressed="false" title="十二经全览：同时展示全部十二正经">全览</button>
+    </div>
+
+    <span class="tb-sep" role="separator" aria-orientation="vertical"></span>
 
     <div class="search-wrap">
-      <input id="quick-search" type="search" placeholder="搜索穴位 · 如 内关 / ST36" autocomplete="off" />
+      <input id="quick-search" type="search" placeholder="搜穴位 · 内关/ST36" autocomplete="off" />
       <div id="search-pop"></div>
     </div>
 
-    <button id="btn-spin" class="icon-btn active" title="切换自动旋转">自转中</button>
-    <button id="btn-reset" class="icon-btn" title="双击画布也可复位全景">复位全景</button>
-    <button id="btn-widget" class="icon-btn" title="切换至桌面悬浮摆件">摆件</button>
-    <button id="btn-wallpaper" class="icon-btn" title="开启或关闭动态桌面壁纸层">壁纸</button>
+    <button type="button" id="btn-replay" class="icon-btn" title="从脏腑生发重播 8 秒循经导引并归位最佳观赏角">↻ 重播</button>
+    <button type="button" id="btn-labels" class="icon-btn active" aria-pressed="true" title="显示或隐藏起/要/止三大地标轻签">轻签</button>
+    <button type="button" id="btn-spin" class="icon-btn" aria-pressed="false" title="切换智能定角微摆 / 360° 环绕自转">环绕</button>
+    <button type="button" id="btn-reset" class="icon-btn" title="双击画布也可复位至当令最佳全景">复位</button>
+    <button type="button" id="btn-widget" class="icon-btn" title="切换至桌面悬浮摆件">摆件</button>
+    <button type="button" id="btn-wallpaper" class="icon-btn" aria-pressed="false" title="开启或关闭动态桌面壁纸层">壁纸</button>
     <span id="fps-badge" class="thin">-- FPS</span>
   </header>
 
-  <button id="panel-toggle" class="icon-btn">详卡</button>
+  <button type="button" id="panel-toggle" class="icon-btn">详卡</button>
 
-  <!-- Manual Shichen Preview Return Pill -->
-  <div id="preview-banner">
-    <span id="preview-label">正在预览其他时辰</span>
-    <button id="btn-return-live">返回实时当令</button>
+  <!-- Stage Footer: 4-Beat Live Guided Qi Bar + Manual Preview Return Pill -->
+  <div id="stage-footer">
+    <div id="beat-bar" aria-live="polite">
+      <div class="beat-steps">
+        <span class="beat-step" data-beat="0">① 脏腑生发</span>
+        <span class="beat-sep" aria-hidden="true">›</span>
+        <span class="beat-step" data-beat="1">② 循经流注</span>
+        <span class="beat-sep" aria-hidden="true">›</span>
+        <span class="beat-step" data-beat="2">③ 气归止穴</span>
+        <span class="beat-sep" aria-hidden="true">›</span>
+        <span class="beat-step" data-beat="3">④ 交经接气</span>
+      </div>
+      <div class="beat-track"><i id="beat-prog"></i></div>
+    </div>
+
+    <div id="preview-banner">
+      <span id="preview-label">正在预览其他时辰</span>
+      <button type="button" id="btn-return-live">返回实时当令</button>
+    </div>
   </div>
 
   <!-- Right Micro-Crystal Glass Panel -->

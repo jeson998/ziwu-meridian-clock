@@ -96,12 +96,99 @@ html, body {
   display: block;
 }
 
-#dial, #callout {
+#dial, #callout, #landmark-lines {
   position: absolute;
   inset: 0;
   overflow: visible;
   pointer-events: none;
   transition: opacity 0.35s ease;
+}
+
+/* ===================== v0.3.0 Floating 3D Landmark Guidance Tags ===================== */
+#landmarks {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 12;
+  overflow: hidden;
+}
+.lm-tag {
+  position: absolute;
+  top: 0;
+  left: 0;
+  appearance: none;
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 27px;
+  padding: 0 9px 0 5px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--callout-bg);
+  color: var(--ink);
+  font-family: inherit;
+  font-size: 12px;
+  letter-spacing: 0.6px;
+  white-space: nowrap;
+  cursor: pointer;
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.38);
+  will-change: transform;
+  transition: border-color 0.22s ease, box-shadow 0.22s ease, background 0.22s ease, opacity 0.22s ease;
+  opacity: 0.84;
+}
+.lm-tag:hover,
+.lm-tag.lit {
+  opacity: 1;
+  border-color: var(--callout-stroke);
+  background: var(--glass-strong);
+  color: var(--accent-bright);
+  box-shadow: 0 0 14px var(--accent-soft), 0 6px 18px rgba(0, 0, 0, 0.48);
+}
+.lm-badge {
+  font-style: normal;
+  font-size: 10.5px;
+  line-height: 1;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--accent-soft);
+  color: var(--accent-bright);
+  border: 1px solid var(--border);
+}
+.lm-tag.lm-feat .lm-badge {
+  color: var(--accent);
+}
+.lm-tag.lit .lm-badge {
+  background: var(--accent);
+  color: #0b1114;
+  border-color: var(--accent-bright);
+}
+.lm-line {
+  fill: none;
+  stroke: var(--callout-stroke);
+  stroke-width: 1;
+  stroke-opacity: 0.38;
+  stroke-dasharray: 2.5 2.5;
+  transition: stroke-opacity 0.22s ease, stroke-width 0.22s ease;
+}
+.lm-line.lit {
+  stroke-opacity: 0.92;
+  stroke-width: 1.35;
+  stroke-dasharray: none;
+}
+.lm-dot {
+  fill: var(--callout-stroke);
+  opacity: 0.65;
+}
+.lm-dot.lit {
+  fill: var(--accent-bright);
+  opacity: 1;
 }
 
 .dial-node.interactive {
@@ -164,37 +251,44 @@ html, body {
 /* ===================== Top Floating Pill Toolbar (App Mode) ===================== */
 #topbar {
   position: absolute;
-  top: 16px;
+  top: 14px;
   left: var(--stage-cx, 50vw);
   transform: translateX(-50%);
   z-index: 20;
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 6px 10px;
+  gap: 5px;
+  padding: 5px 8px;
   border-radius: 999px;
   background: var(--glass);
   border: 1px solid var(--border);
   backdrop-filter: blur(18px) saturate(125%);
   -webkit-backdrop-filter: blur(18px) saturate(125%);
   box-shadow: var(--shadow);
-  max-width: calc(100vw - 410px);
+  max-width: calc(100vw - 404px);
+}
+
+.tb-sep {
+  width: 1px;
+  height: 16px;
+  border-inline-start: 1px solid var(--border-subtle);
+  flex: none;
 }
 
 .brand-chip {
   display: flex;
   align-items: center;
-  gap: 7px;
-  padding: 0 8px 0 4px;
+  gap: 6px;
+  padding: 0 7px 0 4px;
   border-right: 1px solid var(--border-subtle);
-  font-size: 13.5px;
-  letter-spacing: 1.8px;
+  font-size: 12.5px;
+  letter-spacing: 1.4px;
   color: var(--accent-bright);
   white-space: nowrap;
 }
 .brand-dot {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
   background: var(--accent);
   box-shadow: 0 0 10px var(--accent);
@@ -203,7 +297,7 @@ html, body {
 .pill-group {
   display: flex;
   align-items: center;
-  gap: 3px;
+  gap: 2px;
   padding: 2px;
   border-radius: 999px;
   background: rgba(255, 255, 255, 0.035);
@@ -216,19 +310,28 @@ html, body {
   background: transparent;
   color: var(--ink-dim);
   font-family: inherit;
-  font-size: 12px;
-  padding: 5px 10px;
+  font-size: 11.5px;
+  min-inline-size: 28px;
+  min-block-size: 24px;
+  padding: 4px 8px;
   border-radius: 999px;
   cursor: pointer;
-  letter-spacing: 0.6px;
+  letter-spacing: 0.4px;
   transition: background 0.18s ease, color 0.18s ease;
   white-space: nowrap;
+}
+.pill-btn:focus-visible,
+.icon-btn:focus-visible,
+.lm-tag:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 .pill-btn:hover {
   color: var(--ink);
   background: rgba(255, 255, 255, 0.07);
 }
-.pill-btn.active {
+.pill-btn.active,
+.pill-btn[aria-pressed="true"] {
   color: var(--accent-bright);
   background: var(--accent-soft);
   box-shadow: inset 0 0 0 1px var(--border);
@@ -240,8 +343,10 @@ html, body {
   background: rgba(255, 255, 255, 0.03);
   color: var(--ink-dim);
   font-family: inherit;
-  font-size: 12px;
-  padding: 5px 10px;
+  font-size: 11.5px;
+  min-inline-size: 28px;
+  min-block-size: 24px;
+  padding: 4px 8px;
   border-radius: 999px;
   cursor: pointer;
   transition: all 0.18s ease;
@@ -252,10 +357,12 @@ html, body {
   border-color: var(--border);
   background: var(--glass-hover);
 }
-.icon-btn.active {
+.icon-btn.active,
+.icon-btn[aria-pressed="true"] {
   color: var(--accent-bright);
   border-color: var(--border);
   background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--border);
 }
 
 .search-wrap {
@@ -264,14 +371,14 @@ html, body {
   align-items: center;
 }
 #quick-search {
-  width: 148px;
-  padding: 5px 12px;
+  width: 158px;
+  padding: 4px 11px;
   border-radius: 999px;
   border: 1px solid var(--border-subtle);
   background: rgba(0, 0, 0, 0.24);
   color: var(--ink);
   font-family: inherit;
-  font-size: 12px;
+  font-size: 11.5px;
   outline: none;
   transition: width 0.2s ease, border-color 0.2s ease;
 }
@@ -324,23 +431,82 @@ html, body {
 }
 body.show-debug #fps-badge { display: inline-flex; }
 
-/* ===================== Manual Preview Return Banner ===================== */
-#preview-banner {
+/* ===================== Stage Footer: 4-Beat Live Guided Qi Bar & Preview Pill ===================== */
+#stage-footer {
   position: absolute;
   bottom: 12px;
   left: var(--stage-cx, 50vw);
   transform: translateX(-50%);
   z-index: 22;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  max-width: calc(100vw - 404px);
+  pointer-events: none;
+}
+
+#beat-bar {
+  pointer-events: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 5px 13px 6px;
+  border-radius: 999px;
+  background: var(--glass);
+  border: 1px solid var(--border);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: var(--shadow);
+  white-space: nowrap;
+}
+.beat-steps {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11.5px;
+  letter-spacing: 0.4px;
+}
+.beat-step {
+  color: var(--ink-muted);
+  transition: color 0.22s ease, text-shadow 0.22s ease;
+}
+.beat-step.active {
+  color: var(--accent-bright);
+  font-weight: 500;
+  text-shadow: 0 0 10px var(--accent-soft);
+}
+.beat-sep {
+  color: var(--border);
+  font-size: 11px;
+}
+.beat-track {
+  height: 2px;
+  border-radius: 2px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+#beat-prog {
+  display: block;
+  height: 100%;
+  width: 100%;
+  transform-origin: left center;
+  transform: scaleX(var(--cycle-p, 0));
+  background: linear-gradient(90deg, var(--jade-accent), var(--accent));
+}
+
+#preview-banner {
+  pointer-events: auto;
   display: none;
   align-items: center;
   gap: 10px;
-  padding: 5px 12px 5px 15px;
+  padding: 4px 10px 4px 13px;
   border-radius: 999px;
   background: var(--glass-strong);
   border: 1px solid var(--border);
   backdrop-filter: blur(16px);
   box-shadow: var(--shadow);
-  font-size: 12px;
+  font-size: 11.5px;
   color: var(--ink);
   white-space: nowrap;
 }
@@ -351,8 +517,8 @@ body.show-debug #fps-badge { display: inline-flex; }
   background: var(--accent-soft);
   color: var(--accent-bright);
   font-family: inherit;
-  font-size: 12px;
-  padding: 4px 12px;
+  font-size: 11.5px;
+  padding: 3px 10px;
   border-radius: 999px;
   cursor: pointer;
 }
@@ -381,11 +547,11 @@ body.show-debug #fps-badge { display: inline-flex; }
 .panel-scroll {
   flex: 1;
   overflow-y: auto;
-  padding: 0 4px 16px 0;
+  padding: 0 4px 26px 0;
   scrollbar-width: thin;
   scrollbar-color: var(--border) transparent;
-  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 calc(100% - 18px), transparent 100%);
-  mask-image: linear-gradient(to bottom, #000 0%, #000 calc(100% - 18px), transparent 100%);
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, #000 calc(100% - 34px), transparent 100%);
+  mask-image: linear-gradient(to bottom, #000 0%, #000 calc(100% - 34px), transparent 100%);
 }
 .panel-scroll::-webkit-scrollbar { width: 4px; }
 .panel-scroll::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
@@ -801,7 +967,10 @@ body.show-debug #fps-badge { display: inline-flex; }
 
 body.mode-widget #topbar,
 body.mode-widget #panel,
-body.mode-widget #panel-toggle { display: none !important; }
+body.mode-widget #panel-toggle,
+body.mode-widget #stage-footer,
+body.mode-widget #landmarks,
+body.mode-widget #landmark-lines { display: none !important; }
 
 body.mode-widget #widget-bar {
   display: flex;
@@ -897,6 +1066,9 @@ body.mode-widget #widget-capsule {
 body.mode-wallpaper #topbar,
 body.mode-wallpaper #panel-toggle,
 body.mode-wallpaper #preview-banner,
+body.mode-wallpaper #stage-footer,
+body.mode-wallpaper #landmarks,
+body.mode-wallpaper #landmark-lines,
 body.mode-wallpaper .panel-tabs,
 body.mode-wallpaper #tab-acupoints { display: none !important; }
 body.mode-wallpaper #tab-shichen { display: block !important; }
