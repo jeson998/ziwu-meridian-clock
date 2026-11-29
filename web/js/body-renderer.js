@@ -242,6 +242,7 @@ export class BodyRenderer {
       uBgOpacity: { value: 0.085 },
       uBgRadiusScale: { value: 0.44 },
       uBronzeEngrave: { value: 0.0 },
+      uQuantumGlow: { value: 0.0 },
       uActiveBranchIdx: { value: 0.0 },
       uTimeAngle: { value: 0.0 },
       // World body shader uniforms
@@ -646,23 +647,127 @@ export class BodyRenderer {
     this.body.add(this.bronzeStatueMesh);
 
     // =========================================================================
-    // PIPELINE 3 (WORLD: quantum): QuantumPointBody (3D Voxel-Grid Deduplicated Bio-Stardust!)
-    // Eliminates MakeHuman's 1,417 clustered eyeball/lip/toe vertices via true 3D voxel spatial
-    // deduplication (1 outermost surface star per voxel) + local 3D neighbor density attenuation!
+    // PIPELINE 3 (WORLD: quantum): Four-Layer Galactic Astral Spirit Architecture
+    // 1) quantumAstralVeilMesh: Synchronized-breath deep royal-blue sculptural nebula interior
+    //    (suppresses backdrop clutter + gives solid 3D anatomical form) + crisp ice-cyan rim aura
+    // 2) wireMesh: Clean eyeball/mouth-filtered constellation micro-filament mesh
+    // 3) quantumPointBody: Dense 3D voxel-deduplicated galactic diamond starfield + Qi-Wave resonance
+    // 4) Molten phoenix-gold + ember-orange active meridians on top (180° fire-vs-ice contrast!)
     // =========================================================================
+    this.quantumAstralVeilMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.NormalBlending,
+      side: THREE.FrontSide,
+      polygonOffset: true,
+      polygonOffsetFactor: 1,
+      polygonOffsetUnits: 1,
+      uniforms: this.sharedUniforms,
+      vertexShader: `
+        attribute float aAO;
+        uniform float uT;
+        varying vec3 vN;
+        varying vec3 vW;
+        varying vec3 vL;
+        varying float vAO;
+        ${BREATH_FN_GLSL}
+        void main() {
+          vec3 displaced = applyBreath(position, normal, uT);
+          vec4 w = modelMatrix * vec4(displaced, 1.0);
+          vW = w.xyz;
+          vL = displaced;
+          vAO = clamp(aAO, 0.0, 1.0);
+          vec3 n = mat3(modelMatrix) * normal;
+          float ln = length(n);
+          vN = ln > 1e-5 ? n / ln : vec3(0.0, 0.0, 1.0);
+          gl_Position = projectionMatrix * viewMatrix * w;
+        }
+      `,
+      fragmentShader: `
+        precision highp float;
+        uniform float uT;
+        uniform vec3 uRimA, uRimB;
+        varying vec3 vN;
+        varying vec3 vW;
+        varying vec3 vL;
+        varying float vAO;
+
+        vec3 safeN(vec3 v) {
+          float l = length(v);
+          return l > 1e-5 ? v / l : vec3(0.0, 0.0, 1.0);
+        }
+
+        void main() {
+          vec3 V = safeN(cameraPosition - vW);
+          vec3 N = safeN(vN);
+          float nv = clamp(abs(dot(N, V)), 0.0, 1.0);
+          float e = max(1.0 - nv, 1e-4);
+
+          // Balanced front + back sculptural astral lighting so chest, abs, face & back read clearly
+          vec3 L1 = normalize(vec3(-0.42, 0.72, 0.56));
+          vec3 L2 = normalize(vec3(0.48, 0.36, -0.78));
+          float d1 = clamp((dot(N, L1) + 0.52) / 1.52, 0.0, 1.0);
+          float d2 = clamp((dot(N, L2) + 0.45) / 1.45, 0.0, 1.0);
+          float diff = max(d1, d2 * 0.85);
+
+          // Gentle internal drifting cosmic nebula veil inside the silhouette
+          float flowA = 0.5 + 0.5 * sin(vL.y * 0.62 - uT * 0.55 + sin(vL.x * 1.12 + vL.z * 0.92) * 1.35);
+          float flowB = 0.5 + 0.5 * cos(vL.y * 1.18 + uT * 0.38 - vL.x * 0.85 + vL.z * 0.65);
+          float mist = flowA * 0.62 + flowB * 0.38;
+
+          // Keep facial AO smooth and serene (zero harsh dark orbital creases)
+          float headMask = smoothstep(13.6, 14.4, vL.y);
+          float aoSculpt = mix(mix(0.62, 1.16, vAO), mix(0.80, 1.12, vAO), headMask);
+
+          // Deep royal-blue cosmic interior silhouette (#061636 -> #0d2b60) gives solid 3D form & suppresses backdrop noise
+          vec3 deepSapphire = vec3(0.024, 0.082, 0.205);
+          vec3 royalBlue = vec3(0.052, 0.165, 0.375);
+          vec3 astralTint = vec3(0.09, 0.36, 0.64);
+          vec3 col = mix(deepSapphire, royalBlue, diff * 0.72 + mist * 0.28) * aoSculpt;
+          col += astralTint * mist * (0.14 + 0.12 * diff) * aoSculpt;
+
+          // Subtle sculpted anatomical specular sheen (clavicles, brow, chest, limbs)
+          vec3 H1 = safeN(L1 + V);
+          vec3 H2 = safeN(L2 + V);
+          float spec = pow(max(dot(N, H1), 0.0), 28.0) * 0.18 + pow(max(dot(N, H2), 0.0), 24.0) * 0.12;
+          col += mix(uRimA, uRimB, 0.5) * spec * aoSculpt;
+
+          // Crisp luminous ice-cyan -> silver-white Astral Rim Aura (#64EEFF -> #DDF9FF), calibrated below bloom blowout!
+          // Gently suppress grazing Fresnel inside recessed central eye-socket/mouth folds so the face stays serene & sculptural (ZERO eye rings!)
+          float faceFeatureMask = smoothstep(0.66, 0.22, abs(vL.x))
+            * smoothstep(14.05, 14.35, vL.y)
+            * smoothstep(15.65, 15.32, vL.y)
+            * smoothstep(0.32, 0.72, vL.z);
+          float rim = pow(e, 1.85) * (1.0 - faceFeatureMask * 0.84);
+          float edgeCore = pow(e, 3.8) * (1.0 - faceFeatureMask * 0.90);
+          vec3 rimCyan = vec3(0.392, 0.933, 1.000);
+          vec3 rimWhite = vec3(0.867, 0.976, 1.000);
+          col += mix(rimCyan, rimWhite, edgeCore) * (rim * 0.66 + edgeCore * 0.28) * mix(0.84, 1.04, vAO);
+
+          // Rich interior silhouette opacity (0.64~0.74) ramping cleanly to crisp luminous rim (0.92)
+          float baseAlpha = mix(0.64, 0.74, clamp(diff * 0.55 + mist * 0.45, 0.0, 1.0));
+          float alpha = clamp(baseAlpha + rim * 0.24, 0.62, 0.92);
+          gl_FragColor = vec4(clamp(col, vec3(0.0), vec3(0.86)), alpha);
+        }
+      `,
+    });
+    this.quantumAstralVeilMesh = new THREE.Mesh(geo, this.quantumAstralVeilMat);
+    this.quantumAstralVeilMesh.renderOrder = 2.0;
+    this.body.add(this.quantumAstralVeilMesh);
+
     const voxelMap = new Map();
     for (let i = 0; i < nv; i++) {
       const px = bp[i * 3];
       const py = bp[i * 3 + 1];
       const pz = bp[i * 3 + 2];
-      // Reject recessed inner eyeball / oral cavity vertices inside the head
+      // Reject recessed inner eyeball / oral cavity vertices inside the head (ZERO owl eyes!)
       if (py > 14.15 && py < 15.65 && Math.abs(px) < 0.58 && pz > 0.40 && pz < 1.12) {
         const radSq = px * px + (pz - 0.35) * (pz - 0.35);
         if (radSq < 0.55) continue;
       }
       const isHead = py > 13.75;
       const isHandFoot = py < 1.30 || (Math.abs(px) > 2.05 && py < 9.0);
-      const cell = isHead ? 0.165 : isHandFoot ? 0.140 : 0.095;
+      const cell = isHead ? 0.118 : isHandFoot ? 0.108 : 0.068;
       const ix = Math.floor(px / cell);
       const iy = Math.floor(py / cell);
       const iz = Math.floor(pz / cell);
@@ -730,9 +835,10 @@ export class BodyRenderer {
           }
         }
       }
-      let dens = 1.0 / (1.0 + closeNeighbors * 0.42);
-      if (v.py > 13.9) dens *= 0.80;
-      qDens[k] = Math.max(0.24, Math.min(1.0, dens));
+      let dens = 1.0 / (1.0 + closeNeighbors * 0.30);
+      if (v.py > 13.9) dens *= 0.72;
+      if (v.py < 1.35) dens *= 0.66;
+      qDens[k] = Math.max(0.42, Math.min(1.0, dens));
     }
 
     const pg = new THREE.BufferGeometry();
@@ -788,9 +894,9 @@ export class BodyRenderer {
           vec4 mv = viewMatrix * w;
           gl_Position = projectionMatrix * mv;
 
-          float distScale = clamp(42.0 / max(12.0, -mv.z), 0.72, 1.65);
-          float sz = (1.55 + rim * 1.65 + waveEnv * 2.85 + step(0.84, aR) * 0.75) * distScale * uS * mix(0.76, 1.05, aDens);
-          gl_PointSize = clamp(sz, 1.2, 11.0);
+          float distScale = clamp(42.0 / max(12.0, -mv.z), 0.76, 1.55);
+          float sz = (1.85 + rim * 1.20 + waveEnv * 1.95 + step(0.84, aR) * 0.95) * distScale * uS * mix(0.82, 1.06, aDens);
+          gl_PointSize = clamp(sz, 1.7, 6.8);
         }
       `,
       fragmentShader: `
@@ -808,16 +914,18 @@ export class BodyRenderer {
           float d = length(uv);
           if (d > 0.5) discard;
 
-          float core = exp(-d * d * 22.0);
-          float halo = exp(-d * d * 6.0) * 0.40;
+          // Crisp sparkling galactic star-diamond nucleus (well-separated stars, zero white smear!)
+          float core = exp(-d * d * 18.5);
+          float halo = exp(-d * d * 6.2) * 0.32;
+          float sparkle = (exp(-abs(uv.x) * 20.0 - abs(uv.y) * 5.5) + exp(-abs(uv.y) * 20.0 - abs(uv.x) * 5.5)) * 0.24 * step(0.84, vR);
 
-          vec3 baseCol = mix(uRimA, uRimB, clamp(vY * 0.56 + vR * 0.44, 0.0, 1.0));
-          // Resonating stardust ignites in radiant amber-gold as the active qi wave glides through!
-          vec3 waveCol = mix(uActiveMain, uActiveHot, clamp(vWave * 0.72, 0.0, 1.0));
-          vec3 col = mix(baseCol, waveCol, clamp(vWave * 0.94, 0.0, 1.0));
+          vec3 baseCol = mix(uRimA, uRimB, clamp(vY * 0.52 + vR * 0.48, 0.0, 1.0));
+          // Resonating stardust ignites in rich molten amber-gold (never washed-out white!)
+          vec3 waveCol = mix(vec3(1.00, 0.48, 0.02), uActiveMain, clamp(vWave * 0.55, 0.0, 1.0));
+          vec3 col = mix(baseCol, waveCol, clamp(vWave * 0.96, 0.0, 1.0));
 
-          float alpha = ((0.16 + vRim * 0.54) * (0.68 + 0.32 * vTwinkle) * vDensAtten) + vWave * 1.15;
-          gl_FragColor = vec4(col * (core + halo) * alpha, 1.0);
+          float alpha = ((0.28 + vRim * 0.34) * (0.76 + 0.24 * vTwinkle) * vDensAtten) + vWave * 0.36;
+          gl_FragColor = vec4(col * (core + halo + sparkle) * alpha, 1.0);
         }
       `,
     });
@@ -1686,6 +1794,7 @@ export class BodyRenderer {
           uCycle: this.sharedUniforms.uCycle,
           uCamD: this.sharedUniforms.uCamD,
           uBronzeEngrave: this.sharedUniforms.uBronzeEngrave,
+          uQuantumGlow: this.sharedUniforms.uQuantumGlow,
           uActiveGlow: this.sharedUniforms.uActiveGlow,
           uActiveHot: this.sharedUniforms.uActiveHot,
           uFar: { value: isFar ? 1.0 : 0.0 },
@@ -1724,7 +1833,7 @@ export class BodyRenderer {
         `,
         fragmentShader: `
           precision highp float;
-          uniform float uT, uCycle, uCamD, uBronzeEngrave, uFar;
+          uniform float uT, uCycle, uCamD, uBronzeEngrave, uQuantumGlow, uFar;
           uniform vec3 uActiveGlow, uActiveHot;
           varying float vGlobalU;
           varying float vArcLen;
@@ -1761,6 +1870,16 @@ export class BodyRenderer {
               cinnabar = mix(cinnabar, uActiveHot, clamp(cometTip * 0.42, 0.0, 1.0));
               float lacAlpha = clamp((0.68 + chevron * 0.18 + comet * 0.20) * lacquerEdge * vRegAtten, 0.0, 0.94);
               gl_FragColor = vec4(cinnabar, lacAlpha);
+              return;
+            }
+            if (uQuantumGlow > 0.5) {
+              // NormalBlending molten ember-orange -> amber-gold aura sheath masks ice-cyan underneath so gold meridian NEVER washes to white!
+              float auraEdge = pow(max(f, 1e-4), 1.08);
+              vec3 ember = mix(uActiveGlow, vec3(1.00, 0.56, 0.05), clamp(f * 0.62 + comet * 0.45 + chevron * 0.25, 0.0, 1.0));
+              ember = mix(ember, uActiveHot, clamp(cometTip * 0.40, 0.0, 1.0));
+              float qAlpha = clamp((0.72 + chevron * 0.16 + comet * 0.20) * auraEdge * vRegAtten, 0.0, 0.94);
+              if (uFar > 0.5) qAlpha *= 0.45;
+              gl_FragColor = vec4(ember, qAlpha);
               return;
             }
 
@@ -2408,9 +2527,10 @@ export class BodyRenderer {
     u.uFloorA.value.setRGB(...world.floorA);
     u.uFloorB.value.setRGB(...world.floorB);
     u.uBronzeEngrave.value = world.id === "bronze" ? 1.0 : 0.0;
+    u.uQuantumGlow.value = world.id === "quantum" ? 1.0 : 0.0;
 
-    // Switch outer glow envelope blending: NormalBlending pure cinnabar lacquer in Bronze; AdditiveBlending energy halo in Cyber & Quantum!
-    const targetGlowBlend = world.id === "bronze" ? THREE.NormalBlending : THREE.AdditiveBlending;
+    // Switch outer glow envelope blending: NormalBlending in Bronze (cinnabar lacquer) & Quantum (ember-gold fire-vs-ice); AdditiveBlending in Cyber!
+    const targetGlowBlend = (world.id === "bronze" || world.id === "quantum") ? THREE.NormalBlending : THREE.AdditiveBlending;
     for (const gm of this.allGlowMaterials) {
       if (gm.blending !== targetGlowBlend) {
         gm.blending = targetGlowBlend;
@@ -2422,6 +2542,7 @@ export class BodyRenderer {
     this.cyberShellMesh.visible = world.id === "cyber";
     this.cyberScanRingGroup.visible = world.id === "cyber";
     this.bronzeStatueMesh.visible = world.id === "bronze";
+    this.quantumAstralVeilMesh.visible = world.id === "quantum";
     this.quantumPointBody.visible = world.id === "quantum";
 
     if (this.organOctaMat) {
