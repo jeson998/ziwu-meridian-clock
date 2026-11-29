@@ -430,7 +430,7 @@ async function bootstrap() {
         const rightW = rightOpen ? 364 : 0;
         L.panelLeft = W - rightW;
         const topSafe = isMobile ? 116 : 122;
-        const botSafe = isMobile ? 84 : 82;
+        const botSafe = isMobile ? 104 : 82;
         L.topSafe = topSafe;
         L.botSafe = botSafe;
         const availH = Math.max(260, H - topSafe - botSafe);
@@ -445,7 +445,7 @@ async function bootstrap() {
         const rightW = rightOpen ? 356 : (isMobile ? 10 : 16);
         L.panelLeft = W - rightW;
         const topSafe = isMobile ? 62 : 64;
-        const botSafe = isMobile ? 116 : 112;
+        const botSafe = isMobile ? 132 : 112;
         L.topSafe = topSafe;
         L.botSafe = botSafe;
         const availH = Math.max(260, H - topSafe - botSafe);
@@ -459,7 +459,7 @@ async function bootstrap() {
         const rightW = rightOpen ? 354 : (isMobile ? 8 : 16);
         L.panelLeft = W - rightW;
         const topSafe = isMobile ? 148 : 64;
-        const botSafe = isMobile ? 106 : 104;
+        const botSafe = isMobile ? 128 : 104;
         L.topSafe = topSafe;
         L.botSafe = botSafe;
         const availH = Math.max(260, H - topSafe - botSafe);
