@@ -42,3 +42,4 @@ Desktop.ini
 node_modules/
 __pycache__/
 *.pyc
+.wrangler/

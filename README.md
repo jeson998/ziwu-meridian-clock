@@ -8,6 +8,7 @@
 
 *一具随三界空间重塑的全息人体，十二经络依北京时间子午流注轮番点亮，可旋转把玩、可推镜探穴、可静驻桌面。*
 
+[![Live Web Demo](https://img.shields.io/badge/%F0%9F%8C%90%20%E5%9C%A8%E7%BA%BF%E4%BD%93%E9%AA%8C-Live%20Web%20Demo-00e8ff?style=flat-square&logo=cloudflarepages&logoColor=white)](https://ziwu-meridian-clock.pages.dev)
 [![Release](https://img.shields.io/github/v/release/jeson998/ziwu-meridian-clock?style=flat-square&color=00e8ff)](https://github.com/jeson998/ziwu-meridian-clock/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-52bfa8?style=flat-square)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078d4?style=flat-square&logo=windows)](#-下载安装)
@@ -15,7 +16,7 @@
 [![three.js](https://img.shields.io/badge/three.js-r160-000000?style=flat-square&logo=threedotjs)](https://threejs.org/)
 [![CI](https://img.shields.io/github/actions/workflow/status/jeson998/ziwu-meridian-clock/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/jeson998/ziwu-meridian-clock/actions/workflows/ci.yml)
 
-**简体中文** · [English](README.en.md) · [v0.1 归档基线 (.NET 8)](https://github.com/jeson998/ziwu-meridian-clock/tree/archive/v0.1)
+[**🌐 在线体验 Live Web Demo**](https://ziwu-meridian-clock.pages.dev) · **简体中文** · [English](README.en.md) · [v0.1 归档基线 (.NET 8)](https://github.com/jeson998/ziwu-meridian-clock/tree/archive/v0.1)
 
 </div>
 
@@ -73,6 +74,16 @@
   2. **离屏星云烘焙**：多倍频 FBM/Ridge 星云烘焙至 `RenderTarget` 缓存，降低 65%+ 片段着色器负载；
   3. **自适应脏帧率**：交互/动画期 60 FPS，静置 2 秒后平滑降至 24 FPS（省电档 15 FPS），`visibilitychange` 零定时器空转；
   4. **1Hz DOM 节流**：时钟与进度条严格每秒更新一次 `textContent` / CSS 变量。
+
+## 🌐 在线体验（Web 版 · 无需安装）
+
+直接通过现代浏览器打开即可完整体验三界 3D 全息人体、67 穴位微距推镜与十二时辰子午流注：
+
+- **正式在线地址**：👉 [**https://ziwu-meridian-clock.pages.dev**](https://ziwu-meridian-clock.pages.dev)（部署于 Cloudflare Pages 全球边缘网络）
+- **网页端专属适配**：
+  - 自动识别纯浏览器环境，隐藏桌面专属「摆件 / 壁纸」按钮，替换为 **`⛶ 全屏`**（一键无边框沉浸展示）与 **`⬇ 桌面版`**（直达 Windows 超轻客户端下载）；
+  - 完整支持**手机 / 平板触屏交互**：单指 360° 阻尼旋转、**双指捏合平滑缩放与拉远自动归中**、窄屏竖屏自动收起右侧详卡为右上角 `☷` 抽屉浮层；
+  - 通过 `web/_headers` 对 3D 模型、字体与 Three.js 核心库开启一年期不可变强缓存，二次打开毫秒级瞬开。
 
 ## 📥 下载安装
 
@@ -139,8 +150,9 @@ ziwu-meridian-clock/
 │  ├─ js/                      # main / themes / nebula-baker / meridian-topology / body-renderer / dial-renderer / camera-controller / landmark-overlay / acupoint-picker / ui-controller
 │  ├─ models/                  # body.bin/json（人体网格）、meridians3d.json（三维经络路线）
 │  ├─ fonts/ & lib/            # 本地离线 Noto CJK 子集字体 + three.js r160
+│  ├─ _headers                 # Cloudflare Pages 静态资源强缓存策略
 │  └─ LivelyInfo.json & LivelyProperties.json
-├─ scripts/                    # build.ps1（Windows Rust 打包）/ build.sh（Web 校验打包）
+├─ scripts/                    # build.ps1 / build.sh / deploy-pages.ps1（Cloudflare Pages 一键发布）
 ├─ tools/                      # 离线资源管线：MakeHuman 网格重摆姿、经络射线映射
 ├─ docs/                       # 架构说明、发布说明、视觉资源
 └─ .github/workflows/          # Rust CI & Release 自动构建工作流

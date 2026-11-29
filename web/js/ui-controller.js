@@ -42,6 +42,8 @@ export class UIController {
     this.widgetTopmost = false;
     this.drawerOpen = false;
     this.panelCollapsed = false;
+    this.isDesktopHost = Boolean(window.ipc?.postMessage || window.chrome?.webview?.postMessage);
+    document.body.classList.toggle("env-web", !this.isDesktopHost);
 
     this.$ = {
       console: document.getElementById("world-console"),
@@ -108,6 +110,8 @@ export class UIController {
       btnSearchOpen: document.getElementById("btn-search-open"),
       btnWidget: document.getElementById("btn-widget"),
       btnWallpaper: document.getElementById("btn-wallpaper"),
+      btnFullscreen: document.getElementById("btn-fullscreen"),
+      linkDownload: document.getElementById("link-download"),
       fpsBadge: document.getElementById("fps-badge"),
       searchModal: document.getElementById("search-modal"),
       searchClose: document.getElementById("search-close"),
@@ -136,7 +140,38 @@ export class UIController {
     this._buildWorldBranchSelectors();
     this._renderAcupointList("");
     this._bindEvents();
+    this._syncFullscreenState();
     this._installToolbarRovingFallback();
+  }
+
+  toggleFullscreen() {
+    const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+    if (!fsEl) {
+      const el = document.documentElement;
+      const req = el.requestFullscreen || el.webkitRequestFullscreen;
+      if (typeof req === "function") {
+        Promise.resolve(req.call(el)).catch(() => {});
+      }
+    } else {
+      const exit = document.exitFullscreen || document.webkitExitFullscreen;
+      if (typeof exit === "function") {
+        Promise.resolve(exit.call(document)).catch(() => {});
+      }
+    }
+  }
+
+  _syncFullscreenState() {
+    const isFs = Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+    const btns = [
+      this.$.btnFullscreen,
+      ...document.querySelectorAll("[data-action='fullscreen']"),
+    ].filter(Boolean);
+    for (const btn of btns) {
+      btn.classList.toggle("active", isFs);
+      btn.setAttribute("aria-pressed", String(isFs));
+      btn.textContent = isFs ? "✕ 退出" : "⛶ 全屏";
+      btn.title = isFs ? "退出全屏模式 (Esc)" : "切换全屏沉浸体验";
+    }
   }
 
   postHostIpc(obj) {
@@ -152,15 +187,19 @@ export class UIController {
   _installToolbarRovingFallback() {
     if (!this.$.console || "focusGroup" in HTMLElement.prototype) return;
     const bar = this.$.console;
-    const items = Array.from(bar.querySelectorAll("button"));
-    if (!items.length) return;
-    items.forEach((el, i) => (el.tabIndex = i === 0 ? 0 : -1));
+    const getItems = () =>
+      Array.from(bar.querySelectorAll("button, a.icon-btn")).filter((el) => el.offsetParent !== null);
+    const initItems = getItems();
+    if (!initItems.length) return;
+    initItems.forEach((el, i) => (el.tabIndex = i === 0 ? 0 : -1));
     bar.addEventListener("focusin", ({ target }) => {
+      const items = getItems();
       if (items.includes(target)) {
         items.forEach((el) => (el.tabIndex = el === target ? 0 : -1));
       }
     });
     bar.addEventListener("keydown", (e) => {
+      const items = getItems();
       const idx = items.indexOf(document.activeElement);
       if (idx < 0) return;
       let nextIdx = -1;
@@ -257,7 +296,11 @@ export class UIController {
       return;
     }
     const cx = layout ? layout.cx : window.innerWidth * 0.5;
-    const torsoHalfW = layout ? Math.max(78, layout.Rr * 0.28) : 92;
+    const torsoHalfW = layout ? Math.max(66, layout.Rr * 0.28) : 92;
+    const topSafe = layout?.topSafe ? layout.topSafe - 8 : 56;
+    const botSafe = window.innerHeight - (layout?.botSafe ? layout.botSafe - 6 : 96);
+    const minX = 34;
+    const maxX = Math.min((layout?.panelLeft || window.innerWidth) - 24, window.innerWidth - 34);
     const bwHalf = 34;
     const bhHalf = 12;
     const pad = 48;
@@ -265,7 +308,7 @@ export class UIController {
     for (const p of projected) {
       const el = this._cyberBeaconEls[p.idx];
       if (!el) continue;
-      if (!p.visible) {
+      if (!p.visible || p.sy < topSafe || p.sy > botSafe || p.sx < minX || p.sx > maxX) {
         el.style.display = "none";
         continue;
       }
@@ -370,6 +413,12 @@ export class UIController {
     document.querySelectorAll("[data-action='search']").forEach((b) =>
       b.addEventListener("click", () => this.openSearchModal())
     );
+    document.querySelectorAll("[data-action='fullscreen']").forEach((b) =>
+      b.addEventListener("click", () => this.toggleFullscreen())
+    );
+    this.$.btnFullscreen?.addEventListener("click", () => this.toggleFullscreen());
+    document.addEventListener("fullscreenchange", () => this._syncFullscreenState());
+    document.addEventListener("webkitfullscreenchange", () => this._syncFullscreenState());
 
     this.$.btnReplay?.addEventListener("click", () => this.cb.onReplay?.());
     this.$.btnLabels?.addEventListener("click", () => {
@@ -571,17 +620,19 @@ export class UIController {
     document.documentElement.setAttribute("data-theme", id);
     document.body.setAttribute("data-world", id);
 
-    // World 3 (quantum) defaults to 90% borderless collapsed drawer; World 1 & 2 show their tactical/museum card
+    // World 3 (quantum) defaults to 90% borderless collapsed drawer; World 1 & 2 show their tactical/museum card on wide screens
     if (id === "quantum") {
       this.drawerOpen = false;
       this.panelCollapsed = true;
       document.body.classList.remove("drawer-open", "panel-collapsed");
     } else {
-      this.panelCollapsed = false;
-      this.drawerOpen = true;
+      const isNarrow = window.innerWidth <= 1020;
+      this.panelCollapsed = isNarrow;
+      this.drawerOpen = !isNarrow;
       document.body.classList.remove("panel-collapsed");
-      document.body.classList.toggle("drawer-open", window.innerWidth <= 1020 ? false : true);
+      document.body.classList.toggle("drawer-open", !isNarrow);
     }
+    this.$.panelToggle?.setAttribute("aria-expanded", String(this.isRightPanelVisible()));
 
     document.querySelectorAll("[data-world-btn]").forEach((b) => {
       const on = b.dataset.worldBtn === id;
@@ -678,8 +729,8 @@ export class UIController {
         '<div class="acu-empty">点击 3D 人体上的穴位光点，或从下方选择任意常用要穴，镜头将自动平滑推近并展开同身寸定位与按揉手法。</div>';
       this.$.acuList.querySelectorAll(".acu-chip").forEach((c) => c.classList.remove("selected"));
       this.switchTab("shichen");
-      // In World 3 (quantum), exiting acupoint macro auto-closes drawer to restore 90% pure gallery!
-      if (this.currentWorld === "quantum" && this.drawerOpen) {
+      // In World 3 (quantum) or narrow/mobile drawer mode, exiting acupoint macro auto-closes drawer to restore pure stage!
+      if ((this.currentWorld === "quantum" || window.innerWidth <= 1020) && this.drawerOpen) {
         this.setDrawerOpen(false, true);
       }
       return;

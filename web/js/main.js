@@ -63,10 +63,11 @@ async function bootstrap() {
   ]);
   const acupointMap = new Map(acupoints.map((a) => [a.code, a]));
 
+  const isDesktopHost = Boolean(window.ipc?.postMessage || window.chrome?.webview?.postMessage);
   let explicitMode = initialModeParam || "app";
   const resolveEffectiveMode = () => {
     if (explicitMode === "wallpaper") return "wallpaper";
-    if (explicitMode === "widget" || window.innerWidth <= 500) return "widget";
+    if (explicitMode === "widget" || (isDesktopHost && window.innerWidth <= 500)) return "widget";
     return "app";
   };
   let currentMode = resolveEffectiveMode();
@@ -419,51 +420,52 @@ async function bootstrap() {
       L.cy = top + Hu / 2;
       L.f = L.Rr / DIAL_DESIGN_RADIUS;
     } else {
-      panelEl.style.right = "18px";
-      panelEl.style.top = "16px";
-      const rightOpen = ui.isRightPanelVisible();
+      const isMobile = W <= 768;
+      panelEl.style.right = isMobile ? "" : "18px";
+      panelEl.style.top = isMobile ? "" : "16px";
+      const rightOpen = isMobile ? false : ui.isRightPanelVisible();
 
       if (currentWorld.id === "quantum") {
         // World 3: Default 90% borderless pure center (W * 0.50); top clearance for switcher + minimal clock
         const rightW = rightOpen ? 364 : 0;
         L.panelLeft = W - rightW;
-        const topSafe = 122;
-        const botSafe = 82;
+        const topSafe = isMobile ? 116 : 122;
+        const botSafe = isMobile ? 104 : 82;
         L.topSafe = topSafe;
         L.botSafe = botSafe;
-        const availH = Math.max(290, H - topSafe - botSafe);
-        const availW = Math.max(320, W - rightW);
-        L.Rr = Math.max(140, Math.min(availH / 2.24, availW / 2.30));
+        const availH = Math.max(260, H - topSafe - botSafe);
+        const availW = Math.max(280, W - rightW);
+        L.Rr = Math.max(124, Math.min(availH / 2.24, availW / (isMobile ? 1.86 : 2.30)));
         L.cx = availW * 0.50;
         L.cy = topSafe + availH * 0.50;
         L.f = L.Rr / DIAL_DESIGN_RADIUS;
       } else if (currentWorld.id === "bronze") {
-        // World 2: Left vertical calligraphy (~110px) + top world switcher + optional right scroll + raised 2-tier ruler
-        const leftSafe = 104;
-        const rightW = rightOpen ? 356 : 16;
+        // World 2: Left vertical calligraphy + top world switcher + optional right scroll + raised 2-tier ruler
+        const leftSafe = isMobile ? 54 : 104;
+        const rightW = rightOpen ? 356 : (isMobile ? 10 : 16);
         L.panelLeft = W - rightW;
-        const topSafe = 64;
-        const botSafe = 112;
+        const topSafe = isMobile ? 62 : 64;
+        const botSafe = isMobile ? 132 : 112;
         L.topSafe = topSafe;
         L.botSafe = botSafe;
-        const availH = Math.max(290, H - topSafe - botSafe);
-        const availW = Math.max(300, W - rightW - leftSafe);
-        L.Rr = Math.max(134, Math.min(availH / 2.26, availW / 2.30));
-        L.cx = leftSafe + availW * 0.50;
-        L.cy = topSafe + availH * 0.482;
+        const availH = Math.max(260, H - topSafe - botSafe);
+        const availW = Math.max(240, W - rightW - leftSafe);
+        L.Rr = Math.max(122, Math.min(availH / 2.26, availW / (isMobile ? 1.82 : 2.30)));
+        L.cx = isMobile ? W * 0.54 : leftSafe + availW * 0.50;
+        L.cy = topSafe + availH * 0.485;
         L.f = L.Rr / DIAL_DESIGN_RADIUS;
       } else {
         // World 1 (Cyber): Top-left chrono pod + top-center world switcher + right tactical wing + raised bottom console
-        const rightW = rightOpen ? 354 : 16;
+        const rightW = rightOpen ? 354 : (isMobile ? 8 : 16);
         L.panelLeft = W - rightW;
-        const topSafe = 64;
-        const botSafe = 104;
+        const topSafe = isMobile ? 148 : 64;
+        const botSafe = isMobile ? 128 : 104;
         L.topSafe = topSafe;
         L.botSafe = botSafe;
-        const availH = Math.max(290, H - topSafe - botSafe);
-        const availW = Math.max(300, W - rightW - 24);
-        L.Rr = Math.max(140, Math.min(availH / 2.18, availW / 2.24));
-        L.cx = 12 + availW * 0.50;
+        const availH = Math.max(260, H - topSafe - botSafe);
+        const availW = Math.max(260, W - rightW - (isMobile ? 16 : 24));
+        L.Rr = Math.max(124, Math.min(availH / 2.18, availW / (isMobile ? 1.84 : 2.24)));
+        L.cx = isMobile ? W * 0.50 : 12 + availW * 0.50;
         L.cy = topSafe + availH * 0.495;
         L.f = L.Rr / DIAL_DESIGN_RADIUS;
       }
@@ -762,6 +764,7 @@ async function bootstrap() {
     getLandmarkRects: () => landmarks.getLastRects(),
     getStats: () => ({
       version: "0.4.0",
+      isDesktopHost,
       world: currentWorld.id,
       theme: currentWorld.id,
       mode: currentMode,

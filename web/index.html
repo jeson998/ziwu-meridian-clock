@@ -2,7 +2,12 @@
 <html lang="zh-CN" data-world="cyber" data-theme="cyber">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="description" content="子午流注·全息经络仪 —— 三界 3D 全息人体经络实时演示（赛博医枢 / 鎏金铜人 / 灵枢星脉），十二经络依北京时间子午流注循经流转，支持 67 核心穴位 3D 微距交互与传统养生科普。" />
+  <meta name="theme-color" content="#02070d" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="子午流注 · 三界全息经络仪 v0.4.0" />
+  <meta property="og:description" content="一具随三界空间重塑的 3D 全息人体，十二经络依北京时间子午流注轮番点亮，可旋转把玩、可推镜探穴、可静驻桌面。" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='28' fill='%2304101a' stroke='%2300e8ff' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='10' fill='%23ffd66b'/%3E%3C/svg%3E" />
   <title>子午流注 · 三界全息经络仪 v0.4.0</title>
   <link rel="stylesheet" href="css/style.css" />
@@ -122,8 +127,10 @@
       <button type="button" id="btn-labels" class="icon-btn active" aria-pressed="true" title="显示或隐藏起/要/止三大地标轻签">轻签</button>
       <button type="button" id="btn-spin" class="icon-btn" aria-pressed="false" title="切换智能定角微摆 / 360° 环绕自转">环绕</button>
       <button type="button" id="btn-search-open" class="icon-btn" title="快速搜索 67 个核心穴位 (Ctrl+K)">⌕ 搜穴</button>
-      <button type="button" id="btn-widget" class="icon-btn" title="切换至桌面悬浮摆件">摆件</button>
-      <button type="button" id="btn-wallpaper" class="icon-btn" aria-pressed="false" title="开启或关闭动态桌面壁纸层">壁纸</button>
+      <button type="button" id="btn-widget" class="icon-btn desktop-only" title="切换至桌面悬浮摆件">摆件</button>
+      <button type="button" id="btn-wallpaper" class="icon-btn desktop-only" aria-pressed="false" title="开启或关闭动态桌面壁纸层">壁纸</button>
+      <button type="button" id="btn-fullscreen" class="icon-btn web-only" aria-pressed="false" title="切换全屏沉浸体验">⛶ 全屏</button>
+      <a id="link-download" class="icon-btn web-only web-download-link" href="https://github.com/jeson998/ziwu-meridian-clock/releases/latest" target="_blank" rel="noopener noreferrer" title="下载 Windows 超轻桌面应用与动态壁纸版">⬇ 桌面版</a>
       <span id="fps-badge" class="thin">-- FPS</span>
     </div>
 
@@ -142,8 +149,10 @@
 
       <div class="qd-actions">
         <button type="button" class="icon-btn home-btn" data-action="reset" title="归位正中央 (R / Home / Esc)">⌖ 归位</button>
-        <button type="button" class="icon-btn" data-action="replay" title="重播循经导引">↻</button>
-        <button type="button" class="icon-btn" data-action="search" title="搜穴 (Ctrl+K)">⌕</button>
+        <button type="button" class="icon-btn" data-action="replay" title="重播循经导引" aria-label="重播循经导引">↻</button>
+        <button type="button" class="icon-btn" data-action="search" title="搜穴 (Ctrl+K)" aria-label="快速搜穴">⌕</button>
+        <button type="button" class="icon-btn web-only" data-action="fullscreen" aria-pressed="false" title="切换全屏沉浸体验">⛶ 全屏</button>
+        <a class="icon-btn web-only web-download-link" href="https://github.com/jeson998/ziwu-meridian-clock/releases/latest" target="_blank" rel="noopener noreferrer" title="下载 Windows 超轻桌面应用与动态壁纸版">⬇ 桌面版</a>
       </div>
     </div>
   </div>
