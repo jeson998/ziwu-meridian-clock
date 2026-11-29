@@ -387,7 +387,7 @@ export class DialRenderer {
     );
 
     if (this._lastLayout) {
-      this.rebuildSVG(this._lastLayout);
+      this.rebuildSVG(this._lastLayout, this._lastRingScale || 1.0);
     }
   }
 
@@ -399,9 +399,11 @@ export class DialRenderer {
     return e;
   }
 
-  rebuildSVG(layout) {
+  rebuildSVG(layout, ringScale = 1.0) {
     this._lastLayout = layout;
-    const { W, H, cx, cy, Rr, f, isWidget } = layout;
+    this._lastRingScale = ringScale;
+    const { W, H, cx, cy, Rr, f: baseF, isWidget } = layout;
+    const f = baseF * ringScale;
     const rd = DIAL_DESIGN_RADIUS;
     const th = this.theme;
 

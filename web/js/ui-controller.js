@@ -10,7 +10,7 @@ const SHORT_ORGAN = {
 };
 
 const WORLD_PANEL_BADGES = {
-  cyber: "CYBER TACTICAL INSPECT // 12-MERIDIAN",
+  cyber: "TACTICAL INSPECT // 12-MERIDIAN",
   bronze: "天圣铜人 · 典藏经脉笺",
   quantum: "LINGSHU ARCHIVE · 养生详卡",
 };
@@ -51,6 +51,7 @@ export class UIController {
       ccDate: document.getElementById("cc-date"),
       ccShichen: document.getElementById("cc-shichen"),
       ccMeridian: document.getElementById("cc-meridian"),
+      ccPreviewPill: document.getElementById("cc-preview-pill"),
       ccProg: document.getElementById("cc-prog"),
       ccBeatTxt: document.getElementById("cc-beat-txt"),
       ccDir: document.getElementById("cc-dir"),
@@ -58,9 +59,11 @@ export class UIController {
       bcTime: document.getElementById("bc-time"),
       bcRange: document.getElementById("bc-range"),
       bcDir: document.getElementById("bc-dir"),
+      bcBeat: document.getElementById("bc-beat"),
       bronzeRuler: document.getElementById("bronze-ruler"),
       qhHm: document.getElementById("qh-hm"),
       qhS: document.getElementById("qh-s"),
+      qhLiveNote: document.getElementById("qh-live-note"),
       qhMeridian: document.getElementById("qh-meridian"),
       qhBeat: document.getElementById("qh-beat"),
       quantumDots: document.getElementById("quantum-dots"),
@@ -247,12 +250,18 @@ export class UIController {
     }
   }
 
-  updateCyberBeacons(projected, activeIdx, suppressed = false) {
+  updateCyberBeacons(projected, activeIdx, suppressed = false, avoidRects = [], layout = null) {
     if (!this._cyberBeaconEls.length) return;
     if (this.currentWorld !== "cyber" || this.currentMode !== "app" || suppressed || !projected.length) {
       for (const el of this._cyberBeaconEls) el.style.display = "none";
       return;
     }
+    const cx = layout ? layout.cx : window.innerWidth * 0.5;
+    const torsoHalfW = layout ? Math.max(78, layout.Rr * 0.28) : 92;
+    const bwHalf = 34;
+    const bhHalf = 12;
+    const pad = 48;
+
     for (const p of projected) {
       const el = this._cyberBeaconEls[p.idx];
       if (!el) continue;
@@ -260,11 +269,38 @@ export class UIController {
         el.style.display = "none";
         continue;
       }
+
+      // 100% zero text overlap: hide any gimbal beacon within 48px of an active 起/★/止 landmark tag!
+      let collides = false;
+      for (const r of avoidRects) {
+        const dx = Math.max(0, Math.max(r.x - (p.sx + bwHalf), (p.sx - bwHalf) - (r.x + r.w)));
+        const dy = Math.max(0, Math.max(r.y - (p.sy + bhHalf), (p.sy - bhHalf) - (r.y + r.h)));
+        if (Math.hypot(dx, dy) < pad) {
+          collides = true;
+          break;
+        }
+      }
+      if (collides) {
+        el.style.display = "none";
+        continue;
+      }
+
       const isAct = p.idx === activeIdx;
+      const inTorsoStrip = Math.abs(p.sx - cx) < torsoHalfW;
+      const obscured = !!p.isBehindBody || inTorsoStrip;
+
       el.style.display = "inline-flex";
       el.classList.toggle("active", isAct);
-      const opacity = isAct ? 1.0 : 0.42 + p.depthFactor * 0.56;
-      const scale = isAct ? 1.06 : 0.88 + p.depthFactor * 0.14;
+      let opacity;
+      if (isAct) {
+        opacity = p.isBehindBody ? 0.55 : 1.0;
+      } else if (obscured) {
+        opacity = 0.12;
+      } else {
+        opacity = 0.52 + p.depthFactor * 0.44;
+      }
+      el.style.pointerEvents = (!isAct && obscured) ? "none" : "auto";
+      const scale = isAct ? 1.04 : 0.88 + p.depthFactor * 0.12;
       el.style.opacity = opacity.toFixed(2);
       el.style.transform = `translate3d(${p.sx.toFixed(1)}px, ${p.sy.toFixed(1)}px, 0) translate(-50%, -50%) scale(${scale.toFixed(2)})`;
     }
@@ -346,6 +382,9 @@ export class UIController {
     });
     this.$.btnReset?.addEventListener("click", () => this.cb.onResetView());
     this.$.btnReturnLive?.addEventListener("click", () => this.cb.onReturnLive());
+    this.$.rm?.addEventListener("click", () => {
+      if (this.lastIsManual) this.cb.onReturnLive();
+    });
     this.$.btnSearchOpen?.addEventListener("click", () => this.openSearchModal());
     this.$.searchClose?.addEventListener("click", () => this.closeSearchModal());
 
@@ -487,15 +526,29 @@ export class UIController {
   }
 
   _renderAcupointList(query) {
-    const hits = this._filterAcupoints(query);
+    const activeKey = this.lastRenderedMeridian;
+    const hits = this._filterAcupoints(query).slice();
+    // Pin active / selected meridian's acupoints to the top of the directory!
+    if (activeKey) {
+      hits.sort((a, b) => {
+        const aOn = a.meridian === activeKey ? 0 : 1;
+        const bOn = b.meridian === activeKey ? 0 : 1;
+        return aOn - bOn;
+      });
+    }
     const frag = document.createDocumentFragment();
     for (const a of hits) {
       const m = this.ziwu.meridians[a.meridian];
+      const inAct = !!activeKey && a.meridian === activeKey;
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.className = "acu-chip" + (a.code === this.selectedAcupointCode ? " selected" : "");
+      btn.className =
+        "acu-chip" +
+        (inAct ? " in-active-meridian" : "") +
+        (a.code === this.selectedAcupointCode ? " selected" : "");
       btn.dataset.code = a.code;
-      btn.innerHTML = `<strong>${a.name} · ${a.code}</strong><small>${m ? m.short : a.meridian}</small>`;
+      const subLabel = m ? (inAct ? `本经 · ${m.short}` : m.short) : a.meridian;
+      btn.innerHTML = `<strong>${a.name} · ${a.code}</strong><small>${subLabel}</small>`;
       btn.addEventListener("click", () => this.cb.onFocusAcupoint(a.code));
       frag.appendChild(btn);
     }
@@ -611,6 +664,7 @@ export class UIController {
       const stepTxt = state.steps[state.beatIdx] || "";
       if (this.$.ccBeatTxt) this.$.ccBeatTxt.textContent = stepTxt;
       if (this.$.qhBeat) this.$.qhBeat.textContent = stepTxt;
+      if (this.$.bcBeat) this.$.bcBeat.textContent = stepTxt;
     }
     if (this.$.beatProg) {
       this.$.beatProg.style.setProperty("--cycle-p", cycleU.toFixed(4));
@@ -697,16 +751,19 @@ export class UIController {
     // World 1 (Cyber) Top-left Chrono Pod
     if (this.$.ccShichen) this.$.ccShichen.textContent = `${br}时 · ${rng}`;
     if (this.$.ccMeridian) this.$.ccMeridian.textContent = m.name;
+    if (this.$.ccPreviewPill) this.$.ccPreviewPill.classList.toggle("show", isManualPreview);
     if (this.$.ccDir) this.$.ccDir.textContent = m.dir.split("（")[0].trim();
 
     // World 2 (Bronze) Left Vertical Calligraphy Colophon & 12-Branch Ruler
     if (this.$.bcTitle) this.$.bcTitle.textContent = `${br}时 · ${m.name}`;
-    if (this.$.bcRange) this.$.bcRange.textContent = rng;
-    if (this.$.bcDir) this.$.bcDir.textContent = m.dir;
+    if (this.$.bcRange) this.$.bcRange.textContent = isManualPreview ? `预览 ${rng}` : rng;
+    if (this.$.bcDir) this.$.bcDir.textContent = m.dir.split("（")[0].trim();
     this._bronzeKeyEls.forEach((b, i) => b.classList.toggle("active", i === displayIdx));
 
     // World 3 (Quantum) Top Header & Floating Glass Dock
-    if (this.$.qhMeridian) this.$.qhMeridian.textContent = `${br}时 · ${m.name}`;
+    if (this.$.qhMeridian) {
+      this.$.qhMeridian.textContent = isManualPreview ? `预览 · ${br}时 · ${m.name}` : `${br}时 · ${m.name}`;
+    }
     if (this.$.qdGist) this.$.qdGist.textContent = m.gist;
     if (this.$.qdXueName) this.$.qdXueName.textContent = `✦ ${shortXue}`;
     this._quantumDotEls.forEach((b, i) => {
@@ -714,6 +771,11 @@ export class UIController {
       b.classList.toggle("active", on);
       b.textContent = on ? `${br}·${SHORT_ORGAN[key] || m.short}` : this.ziwu.branches[i];
     });
+
+    // Re-sort acupoint directory so active meridian's acupoints are always pinned to the top!
+    this._renderAcupointList(this.$.acuFilter?.value || "");
+    // Force clock/progress bar refresh immediately when switching between live & manual preview
+    this.lastSecKey = "";
 
     // Widget capsule
     this.$.wcMeridian.textContent = `${br}时 · ${m.name}`;
@@ -731,44 +793,67 @@ export class UIController {
     }
   }
 
-  updateClock1Hz(T, hf, realIdx, fpsDisplay) {
-    const secKey = `${T.h}:${T.m}:${T.s}`;
+  updateClock1Hz(T, hf, realIdx, fpsDisplay, displayIdx = realIdx, isManualPreview = false) {
+    const secKey = `${T.h}:${T.m}:${T.s}:${displayIdx}:${isManualPreview ? 1 : 0}`;
     if (secKey === this.lastSecKey) return;
     this.lastSecKey = secKey;
 
     const hm = `${p2(T.h)}:${p2(T.m)}`;
     const ss = p2(T.s);
+    const realBr = this.ziwu.branches[realIdx] || "";
+    const D = T.date;
+    const dateStr = `${D.getFullYear()}年${D.getMonth() + 1}月${D.getDate()}日 周${WEEK[D.getDay()]}`;
+    const shortDate = `${D.getMonth() + 1}/${D.getDate()} 周${WEEK[D.getDay()]}`;
+
     if (this.$.clkHm.textContent !== hm) this.$.clkHm.textContent = hm;
     if (this.$.clkS.textContent !== ss) this.$.clkS.textContent = ss;
     if (this.$.ccHm && this.$.ccHm.textContent !== hm) this.$.ccHm.textContent = hm;
     if (this.$.ccS && this.$.ccS.textContent !== ss) this.$.ccS.textContent = ss;
     if (this.$.qhHm && this.$.qhHm.textContent !== hm) this.$.qhHm.textContent = hm;
     if (this.$.qhS && this.$.qhS.textContent !== ss) this.$.qhS.textContent = ss;
-    if (this.$.bcTime) this.$.bcTime.textContent = `北京时间 ${hm}`;
+    if (this.$.qhLiveNote) {
+      this.$.qhLiveNote.textContent = isManualPreview ? `实时 ${hm} (${realBr})` : "";
+    }
+    if (this.$.bcTime) {
+      this.$.bcTime.textContent = isManualPreview ? `实时 ${hm} (${realBr})` : `北京时间 ${hm}`;
+    }
     if (this.$.wcTime.textContent !== hm) this.$.wcTime.textContent = hm;
 
-    const D = T.date;
-    const dateStr = `${D.getFullYear()}年${D.getMonth() + 1}月${D.getDate()}日 周${WEEK[D.getDay()]}`;
-    const shortDate = `${D.getMonth() + 1}/${D.getDate()} 周${WEEK[D.getDay()]}`;
     if (this.$.date.textContent !== dateStr) this.$.date.textContent = dateStr;
-    if (this.$.ccDate && this.$.ccDate.textContent !== shortDate) this.$.ccDate.textContent = shortDate;
+    if (this.$.ccDate) {
+      const ccDateTxt = isManualPreview ? `实时 ${hm} (${realBr})` : shortDate;
+      if (this.$.ccDate.textContent !== ccDateTxt) this.$.ccDate.textContent = ccDateTxt;
+    }
 
     if (this.$.tclk) {
       const tc = `${hm}\n${D.getFullYear()}/${D.getMonth() + 1}/${D.getDate()}`;
       if (this.$.tclk.textContent !== tc) this.$.tclk.textContent = tc;
     }
 
-    const start = (23 + 2 * realIdx) % 24;
-    const eHours = (hf - start + 24) % 24;
-    const pct = Math.min(1, Math.max(0, eHours / 2));
-    const remainSec = Math.max(0, Math.round((2 - eHours) * 3600));
-    const pctStr = (pct * 100).toFixed(1) + "%";
+    const barEl = this.$.prog?.parentElement;
+    if (isManualPreview) {
+      const rng = this.ziwu.ranges[displayIdx] || "";
+      barEl?.classList.add("is-preview");
+      this.$.prog.style.setProperty("--prog", "100%");
+      this.$.ccProg?.style.setProperty("--prog", "100%");
+      this.$.el.textContent = `预览时段 · ${rng}`;
+      this.$.rm.textContent = "返回实时当令 ↺";
+      this.$.rm.classList.add("is-preview-link");
+    } else {
+      barEl?.classList.remove("is-preview");
+      const start = (23 + 2 * realIdx) % 24;
+      const eHours = (hf - start + 24) % 24;
+      const pct = Math.min(1, Math.max(0, eHours / 2));
+      const remainSec = Math.max(0, Math.round((2 - eHours) * 3600));
+      const pctStr = (pct * 100).toFixed(1) + "%";
 
-    this.$.prog.style.setProperty("--prog", pctStr);
-    this.$.knob.style.setProperty("--prog", pctStr);
-    this.$.ccProg?.style.setProperty("--prog", pctStr);
-    this.$.el.textContent = `已过 ${Math.floor(eHours * 60)} 分 · ${Math.round(pct * 100)}%`;
-    this.$.rm.textContent = `剩余 ${Math.floor(remainSec / 60)} 分 ${p2(remainSec % 60)} 秒`;
+      this.$.prog.style.setProperty("--prog", pctStr);
+      this.$.knob.style.setProperty("--prog", pctStr);
+      this.$.ccProg?.style.setProperty("--prog", pctStr);
+      this.$.el.textContent = `已过 ${Math.floor(eHours * 60)} 分 · ${Math.round(pct * 100)}%`;
+      this.$.rm.textContent = `剩余 ${Math.floor(remainSec / 60)} 分 ${p2(remainSec % 60)} 秒`;
+      this.$.rm.classList.remove("is-preview-link");
+    }
 
     if (this.$.fpsBadge && fpsDisplay > 0) {
       this.$.fpsBadge.textContent = `${Math.round(fpsDisplay)} FPS`;

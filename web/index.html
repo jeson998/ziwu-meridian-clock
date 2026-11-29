@@ -27,7 +27,7 @@
     </div>
     <div class="cc-meridian-row">
       <span id="cc-shichen" class="cc-shichen">—</span>
-      <span id="cc-meridian" class="cc-meridian serif">—</span>
+      <span id="cc-meridian-wrap"><span id="cc-meridian" class="cc-meridian serif">—</span><em id="cc-preview-pill" class="preview-chip">预览</em></span>
     </div>
     <div class="cc-spec-bar"><i id="cc-prog"></i></div>
     <div class="cc-beat-line">
@@ -46,18 +46,26 @@
       <span id="bc-range">—</span>
       <span class="bc-sep">·</span>
       <span id="bc-dir">—</span>
+      <span class="bc-sep">·</span>
+      <span id="bc-beat">① 脏腑生发</span>
     </div>
   </section>
 
   <!-- ==================== WORLD 3 (QUANTUM): Top Minimal Centered Ultra-Thin Clock ==================== -->
   <header id="quantum-header" class="world-only world-quantum" aria-label="灵枢星脉极简时辰时钟">
-    <div class="qh-time thin"><span id="qh-hm">--:--</span><small id="qh-s">--</small></div>
+    <div class="qh-time thin"><span id="qh-hm">--:--</span><small id="qh-s">--</small><em id="qh-live-note" class="qh-live-note"></em></div>
     <div class="qh-meta">
       <span id="qh-meridian" class="serif">—</span>
       <span class="qh-dot">·</span>
       <span id="qh-beat">① 脏腑生发</span>
     </div>
   </header>
+
+  <!-- Floating Manual-Preview Return Pill (Positioned cleanly at top-center, never crowds bottom plinth/dock!) -->
+  <div id="preview-banner">
+    <span id="preview-label">正在预览其他时辰</span>
+    <button type="button" id="btn-return-live">返回实时当令</button>
+  </div>
 
   <!-- Drawer / Inspect Wing Toggle Button (Always accessible in Quantum; collapse toggle in Cyber/Bronze) -->
   <button type="button" id="panel-toggle" class="drawer-btn" aria-expanded="false" title="展开或收起养生详卡">
@@ -74,14 +82,9 @@
     <div id="search-pop"></div>
   </div>
 
-  <!-- ==================== Stage Footer: Preview Pill + World-Specific Bottom Controls ==================== -->
+  <!-- ==================== Stage Footer: World-Specific Bottom Controls ==================== -->
   <div id="stage-footer">
-    <div id="preview-banner">
-      <span id="preview-label">正在预览其他时辰</span>
-      <button type="button" id="btn-return-live">返回实时当令</button>
-    </div>
-
-    <!-- Compact 4-Beat Live Guided Qi Bar (Cyber & Bronze) -->
+    <!-- Compact 4-Beat Live Guided Qi Bar (Cyber) -->
     <div id="beat-bar" aria-live="polite">
       <div class="beat-steps">
         <span class="beat-step" data-beat="0">① 脏腑生发</span>

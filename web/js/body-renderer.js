@@ -444,15 +444,15 @@ export class BodyRenderer {
           vec3 rimCol = mix(uRimA, uRimB, smoothstep(0.45, 0.92, frSharp));
 
           vec3 col = obsidian * (0.85 + 0.35 * d1 + 0.22 * d2);
-          col += uContour * contour * (0.14 + 0.26 * frSoft + scanWake * 0.55 + scanLaser * 0.90);
-          col += uRimB * majorContour * (0.12 + 0.20 * frSoft + scanWake * 0.35);
-          col += uContour * microGrid * (0.12 + 0.22 * frSoft + scanWake * 0.45);
+          col += uContour * contour * (0.14 + 0.26 * frSoft + scanWake * 0.42 + scanLaser * 0.65);
+          col += uRimB * majorContour * (0.12 + 0.20 * frSoft + scanWake * 0.28);
+          col += uContour * microGrid * (0.12 + 0.22 * frSoft + scanWake * 0.34);
           col += rimCol * (frSharp * 0.72 + frSoft * 0.20);
-          col += uScanCol * (scanLaser * (0.58 + 0.38 * frSoft) + scanWake * 0.14);
+          col += uScanCol * (scanLaser * (0.38 + 0.26 * frSoft) + scanWake * 0.085);
           col += uSpec * spec * vAO;
 
           // Solid near-opaque core (0.95) blocks back clutter completely with zero black holes!
-          col = clamp(col, vec3(0.0), vec3(1.15));
+          col = clamp(col, vec3(0.0), vec3(1.10));
           gl_FragColor = vec4(col, 0.95);
         }
       `,
@@ -461,7 +461,7 @@ export class BodyRenderer {
     this.cyberShellMesh.renderOrder = 2;
     this.body.add(this.cyberShellMesh);
 
-    // Physical 3D luminous Biometric Laser Scan Ring gliding around the body in cyber world
+    // Physical 3D luminous Biometric Laser Scan Ring gliding around the body in cyber world (glow tuned -28%)
     this.cyberScanRingGroup = new THREE.Group();
     const scanTorusMat = new THREE.ShaderMaterial({
       transparent: true,
@@ -486,11 +486,11 @@ export class BodyRenderer {
         void main() {
           float a = atan(vP.y, vP.x);
           float pulse = 0.65 + 0.35 * sin(a * 6.0 - uT * 5.0);
-          gl_FragColor = vec4(uScanCol * (0.72 + 0.28 * pulse), 1.0);
+          gl_FragColor = vec4(uScanCol * (0.48 + 0.22 * pulse), 1.0);
         }
       `,
     });
-    const scanTorus = new THREE.Mesh(new THREE.TorusGeometry(2.85, 0.024, 12, 96), scanTorusMat);
+    const scanTorus = new THREE.Mesh(new THREE.TorusGeometry(2.85, 0.020, 12, 96), scanTorusMat);
     scanTorus.rotation.x = Math.PI / 2;
     const scanPlaneMat = new THREE.ShaderMaterial({
       transparent: true,
@@ -513,8 +513,8 @@ export class BodyRenderer {
         varying vec2 vP;
         void main() {
           float r = length(vP) / 2.85;
-          float edge = exp(-pow((r - 0.96) * 18.0, 2.0)) * 0.42;
-          float veil = smoothstep(1.0, 0.25, r) * 0.045;
+          float edge = exp(-pow((r - 0.96) * 18.0, 2.0)) * 0.25;
+          float veil = smoothstep(1.0, 0.25, r) * 0.022;
           gl_FragColor = vec4(uScanCol * (edge + veil), 1.0);
         }
       `,
@@ -528,17 +528,15 @@ export class BodyRenderer {
     // =========================================================================
     // PIPELINE 2 (WORLD: bronze): BronzeStatueMat
     // 100% OPAQUE solid PBR patinated obsidian-bronze museum sculpture!
-    // (transparent: false, depthWrite: true) -> physically impossible to have transparency holes!
-    // Museum 3-point gallery lighting (warm gold overhead key + back-rim + bronze fill) + vAO sculpting
+    // No polygonOffset on statue so feet 100% occlude sundial pedestal lines beneath them!
+    // Enhanced 45° front-upper warm museum gallery key light & burnished metallic GGX specular!
     // =========================================================================
     this.bronzeStatueMat = new THREE.ShaderMaterial({
       transparent: false,
+      depthTest: true,
       depthWrite: true,
       blending: THREE.NormalBlending,
       side: THREE.FrontSide,
-      polygonOffset: true,
-      polygonOffsetFactor: 1,
-      polygonOffsetUnits: 1,
       uniforms: this.sharedUniforms,
       vertexShader: `
         attribute float aAO;
@@ -573,7 +571,6 @@ export class BodyRenderer {
           return l > 1e-5 ? v / l : vec3(0.0, 0.0, 1.0);
         }
 
-        // GGX microfacet specular distribution for realistic burnished patinated bronze
         float D_GGX(float ndh, float rough) {
           float a = rough * rough;
           float a2 = a * a;
@@ -592,27 +589,24 @@ export class BodyRenderer {
           vec3 N = safeN(vN);
           float nv = max(dot(N, V), 0.001);
 
-          // Cast dark patinated obsidian-bronze base with subtle height & antique patina modulation
           float yNorm = clamp(vL.y / 16.3, 0.0, 1.0);
-          float castGrain = (hash31(floor(vL * 42.0)) - 0.5) * 0.014;
-          vec3 baseBronze = mix(uCoreA, uCoreB, 0.30 + 0.52 * yNorm + 0.18 * vAO) + castGrain;
-          // Raised anatomical peaks catch crisp warm burnished brass sheen; recesses hold deep obsidian bronze
-          float ridgeBurnish = smoothstep(0.64, 0.98, vAO);
-          vec3 albedo = mix(baseBronze * 0.55, baseBronze * 1.32, ridgeBurnish);
-          float rough = mix(0.48, 0.22, ridgeBurnish);
-          vec3 F0 = vec3(0.64, 0.46, 0.22);
+          float castGrain = (hash31(floor(vL * 42.0)) - 0.5) * 0.012;
+          vec3 baseBronze = mix(uCoreA, uCoreB, 0.34 + 0.48 * yNorm + 0.18 * vAO) + castGrain;
+          float ridgeBurnish = smoothstep(0.60, 0.98, vAO);
+          vec3 albedo = mix(baseBronze * 0.56, baseBronze * 1.42, ridgeBurnish);
+          float rough = mix(0.44, 0.19, ridgeBurnish);
+          vec3 F0 = vec3(0.76, 0.56, 0.25);
 
-          // Museum gallery 3-point sculptural rig (world-space so turning reveals realistic muscle highlights!)
-          vec3 Lkey = normalize(vec3(-0.48, 0.74, 0.56));
-          vec3 Ckey = vec3(1.32, 1.02, 0.64);
-          vec3 Lfill = normalize(vec3(0.68, 0.24, 0.46));
-          vec3 Cfill = vec3(0.42, 0.31, 0.20);
-          vec3 Lrim = normalize(vec3(0.30, 0.64, -0.78));
-          vec3 Crim = vec3(1.06, 0.82, 0.46);
+          // Strong 45° front-upper warm spotlight sculpts pectorals, abs, clavicles, nose bridge & brow!
+          vec3 Lkey = normalize(vec3(-0.34, 0.68, 0.72));
+          vec3 Ckey = vec3(1.58, 1.24, 0.78);
+          vec3 Lfill = normalize(vec3(0.72, 0.28, 0.56));
+          vec3 Cfill = vec3(0.56, 0.42, 0.26);
+          vec3 Lrim = normalize(vec3(0.32, 0.64, -0.78));
+          vec3 Crim = vec3(1.18, 0.90, 0.50);
 
-          vec3 col = albedo * vec3(0.16, 0.13, 0.10) * (0.48 + 0.52 * vAO);
+          vec3 col = albedo * vec3(0.20, 0.16, 0.12) * (0.48 + 0.52 * vAO);
 
-          // Evaluate 3 lights (diffuse + GGX metallic specular)
           vec3 dirs[3];
           vec3 cols[3];
           dirs[0] = Lkey;  cols[0] = Ckey;
@@ -622,25 +616,29 @@ export class BodyRenderer {
           for (int i = 0; i < 3; i++) {
             vec3 L = dirs[i];
             float ndl = max(dot(N, L), 0.0);
-            float wrap = clamp((dot(N, L) + 0.22) / 1.22, 0.0, 1.0);
+            float wrap = clamp((dot(N, L) + 0.28) / 1.28, 0.0, 1.0);
             vec3 H = safeN(L + V);
             float ndh = max(dot(N, H), 0.0);
             float vdh = max(dot(V, H), 0.0);
             vec3 F = F0 + (1.0 - F0) * pow(1.0 - vdh, 5.0);
             float D = D_GGX(ndh, rough);
             float vis = 0.25 / max(nv * max(ndl, 0.12), 0.08);
-            vec3 specTerm = F * D * vis * 0.20 * ndl;
-            vec3 diffTerm = albedo * wrap * 0.76;
-            col += (diffTerm + specTerm) * cols[i] * mix(0.55, 1.0, vAO);
+            vec3 specTerm = F * D * vis * 0.28 * ndl;
+            vec3 diffTerm = albedo * wrap * 0.84;
+            col += (diffTerm + specTerm) * cols[i] * mix(0.52, 1.0, vAO);
           }
 
-          // Grazing museum rim sheen outlining head, shoulders, arms & spine silhouette
-          float fresnel = pow(1.0 - nv, 2.8);
-          col += mix(uRimA, uRimB, ridgeBurnish) * fresnel * (0.36 + 0.24 * vAO);
+          // Broad Blinn-Phong bronze museum sheen across chest, clavicles & thighs
+          vec3 Hkey = safeN(Lkey + V);
+          float satinSheen = pow(max(dot(N, Hkey), 0.0), 14.0) * max(dot(N, Lkey), 0.0);
+          col += vec3(0.85, 0.64, 0.32) * satinSheen * 0.22 * (0.4 + 0.6 * vAO);
 
-          // Subtle grounded vertical falloff near soles
-          col *= mix(0.84, 1.0, smoothstep(0.0, 2.5, vL.y));
-          gl_FragColor = vec4(clamp(col, vec3(0.0), vec3(0.86)), 1.0);
+          // Grazing burnished gold-bronze rim outlining sculpture silhouette
+          float fresnel = pow(1.0 - nv, 2.6);
+          col += mix(uRimA, uRimB, ridgeBurnish) * fresnel * (0.38 + 0.24 * vAO);
+
+          col *= mix(0.88, 1.0, smoothstep(0.0, 2.0, vL.y));
+          gl_FragColor = vec4(clamp(col, vec3(0.0), vec3(0.92)), 1.0);
         }
       `,
     });
@@ -649,17 +647,102 @@ export class BodyRenderer {
     this.body.add(this.bronzeStatueMesh);
 
     // =========================================================================
-    // PIPELINE 3 (WORLD: quantum): QuantumPointBody (13,380 Resonant Bio-Stardust Lifeform)
-    // ZERO polygon shell! Pure luminous anatomical point cloud + gossamer constellation web
-    // Live Qi-Wave Particle Resonance: ripples radially & ionizes cyan/violet/gold as comet passes!
+    // PIPELINE 3 (WORLD: quantum): QuantumPointBody (3D Voxel-Grid Deduplicated Bio-Stardust!)
+    // Eliminates MakeHuman's 1,417 clustered eyeball/lip/toe vertices via true 3D voxel spatial
+    // deduplication (1 outermost surface star per voxel) + local 3D neighbor density attenuation!
     // =========================================================================
-    const rnd = new Float32Array(nv);
-    for (let i = 0; i < nv; i++) rnd[i] = this.rand();
+    const voxelMap = new Map();
+    for (let i = 0; i < nv; i++) {
+      const px = bp[i * 3];
+      const py = bp[i * 3 + 1];
+      const pz = bp[i * 3 + 2];
+      // Reject recessed inner eyeball / oral cavity vertices inside the head
+      if (py > 14.15 && py < 15.65 && Math.abs(px) < 0.58 && pz > 0.40 && pz < 1.12) {
+        const radSq = px * px + (pz - 0.35) * (pz - 0.35);
+        if (radSq < 0.55) continue;
+      }
+      const isHead = py > 13.75;
+      const isHandFoot = py < 1.30 || (Math.abs(px) > 2.05 && py < 9.0);
+      const cell = isHead ? 0.165 : isHandFoot ? 0.140 : 0.095;
+      const ix = Math.floor(px / cell);
+      const iy = Math.floor(py / cell);
+      const iz = Math.floor(pz / cell);
+      const key = `${isHead ? "H" : isHandFoot ? "E" : "B"}:${ix},${iy},${iz}`;
+      const radialOut = px * px + pz * pz + (isHead ? pz * 1.4 : 0);
+      const prev = voxelMap.get(key);
+      if (!prev || radialOut > prev.radialOut) {
+        voxelMap.set(key, { i, px, py, pz, radialOut });
+      }
+    }
+
+    const kept = Array.from(voxelMap.values());
+    const qCount = kept.length;
+    const dCell = 0.24;
+    const densityBuckets = new Map();
+    for (let k = 0; k < qCount; k++) {
+      const v = kept[k];
+      const bx = Math.floor(v.px / dCell);
+      const by = Math.floor(v.py / dCell);
+      const bz = Math.floor(v.pz / dCell);
+      const bk = `${bx},${by},${bz}`;
+      let arr = densityBuckets.get(bk);
+      if (!arr) {
+        arr = [];
+        densityBuckets.set(bk, arr);
+      }
+      arr.push(k);
+    }
+
+    const qPos = new Float32Array(qCount * 3);
+    const qNorm = new Float32Array(qCount * 3);
+    const qAO = new Float32Array(qCount);
+    const qRnd = new Float32Array(qCount);
+    const qDens = new Float32Array(qCount);
+
+    for (let k = 0; k < qCount; k++) {
+      const v = kept[k];
+      const src = v.i;
+      qPos[k * 3] = v.px;
+      qPos[k * 3 + 1] = v.py;
+      qPos[k * 3 + 2] = v.pz;
+      qNorm[k * 3] = N[src * 3];
+      qNorm[k * 3 + 1] = N[src * 3 + 1];
+      qNorm[k * 3 + 2] = N[src * 3 + 2];
+      qAO[k] = A[src];
+      qRnd[k] = this.rand();
+
+      const bx = Math.floor(v.px / dCell);
+      const by = Math.floor(v.py / dCell);
+      const bz = Math.floor(v.pz / dCell);
+      let closeNeighbors = 0;
+      for (let dx = -1; dx <= 1; dx++) {
+        for (let dy = -1; dy <= 1; dy++) {
+          for (let dz = -1; dz <= 1; dz++) {
+            const list = densityBuckets.get(`${bx + dx},${by + dy},${bz + dz}`);
+            if (!list) continue;
+            for (const j of list) {
+              if (j === k) continue;
+              const o = kept[j];
+              const ddx = o.px - v.px;
+              const ddy = o.py - v.py;
+              const ddz = o.pz - v.pz;
+              if (ddx * ddx + ddy * ddy + ddz * ddz < 0.052) closeNeighbors++;
+            }
+          }
+        }
+      }
+      let dens = 1.0 / (1.0 + closeNeighbors * 0.42);
+      if (v.py > 13.9) dens *= 0.80;
+      qDens[k] = Math.max(0.24, Math.min(1.0, dens));
+    }
+
     const pg = new THREE.BufferGeometry();
-    pg.setAttribute("position", new THREE.BufferAttribute(bp, 3));
-    pg.setAttribute("normal", new THREE.BufferAttribute(N, 3));
-    pg.setAttribute("aAO", new THREE.BufferAttribute(A, 1));
-    pg.setAttribute("aR", new THREE.BufferAttribute(rnd, 1));
+    pg.setAttribute("position", new THREE.BufferAttribute(qPos, 3));
+    pg.setAttribute("normal", new THREE.BufferAttribute(qNorm, 3));
+    pg.setAttribute("aAO", new THREE.BufferAttribute(qAO, 1));
+    pg.setAttribute("aR", new THREE.BufferAttribute(qRnd, 1));
+    pg.setAttribute("aDens", new THREE.BufferAttribute(qDens, 1));
+    this.quantumPointCount = qCount;
 
     this.quantumPtMat = new THREE.ShaderMaterial({
       transparent: true,
@@ -669,6 +752,7 @@ export class BodyRenderer {
       vertexShader: `
         attribute float aR;
         attribute float aAO;
+        attribute float aDens;
         uniform float uT, uS, uCamD, uWaveStrength;
         uniform vec3 uWavePosL, uWavePosR;
         varying float vRim;
@@ -680,14 +764,8 @@ export class BodyRenderer {
         ${BREATH_FN_GLSL}
         void main() {
           vec3 p = applyBreath(position, normal, uT);
+          vDensAtten = aDens;
 
-          // Attenuate ultra-dense MakeHuman eye-socket / mouth / toe vertex clusters so face & feet stay jewel-balanced
-          float eyeMouthMask = smoothstep(14.3, 15.05, position.y) * smoothstep(16.05, 15.45, position.y)
-                             * smoothstep(0.68, 0.18, abs(position.x)) * smoothstep(-0.15, 0.25, position.z);
-          float toeMask = 1.0 - smoothstep(0.0, 0.72, position.y);
-          vDensAtten = (1.0 - eyeMouthMask * 0.72) * (1.0 - toeMask * 0.42);
-
-          // Real-time Qi-Wave Particle Resonance (radial wave ripple within radius 1.95 of bilateral comet heads!)
           float dL = length(p - uWavePosL);
           float dR = length(p - uWavePosR);
           float dMin = min(dL, dR);
@@ -699,9 +777,9 @@ export class BodyRenderer {
           vec3 nW = normalize(mat3(modelMatrix) * normal);
           vec3 V = normalize(cameraPosition - w.xyz);
           float nv = clamp(abs(dot(nW, V)), 0.0, 1.0);
-          float rim = pow(max(1.0 - nv, 0.0), 1.45);
+          float rim = pow(max(1.0 - nv, 0.0), 1.40);
 
-          float tw = 0.55 + 0.45 * sin(uT * (1.2 + aR * 2.4) + aR * 62.83);
+          float tw = 0.58 + 0.42 * sin(uT * (1.2 + aR * 2.4) + aR * 62.83);
           vRim = rim;
           vWave = waveEnv;
           vTwinkle = tw;
@@ -711,10 +789,9 @@ export class BodyRenderer {
           vec4 mv = viewMatrix * w;
           gl_Position = projectionMatrix * mv;
 
-          // Keep star particles jewel-crisp at both panorama and macro distances
           float distScale = clamp(42.0 / max(12.0, -mv.z), 0.72, 1.65);
-          float sz = (1.30 + rim * 1.50 + waveEnv * 2.65 + step(0.86, aR) * 0.70) * distScale * uS * mix(0.65, 1.0, vDensAtten);
-          gl_PointSize = clamp(sz, 1.1, 10.5);
+          float sz = (1.55 + rim * 1.65 + waveEnv * 2.85 + step(0.84, aR) * 0.75) * distScale * uS * mix(0.76, 1.05, aDens);
+          gl_PointSize = clamp(sz, 1.2, 11.0);
         }
       `,
       fragmentShader: `
@@ -732,16 +809,14 @@ export class BodyRenderer {
           float d = length(uv);
           if (d > 0.5) discard;
 
-          float core = exp(-d * d * 24.0);
-          float halo = exp(-d * d * 6.5) * 0.36;
+          float core = exp(-d * d * 22.0);
+          float halo = exp(-d * d * 6.0) * 0.40;
 
-          // Ethereal cyan -> aurora violet body gradient + ionized resonance flash
-          vec3 baseCol = mix(uRimA, uRimB, clamp(vY * 0.58 + vR * 0.42, 0.0, 1.0));
+          vec3 baseCol = mix(uRimA, uRimB, clamp(vY * 0.56 + vR * 0.44, 0.0, 1.0));
           vec3 waveCol = mix(uActiveMain, uActiveHot, clamp(vWave * 0.75, 0.0, 1.0));
           vec3 col = mix(baseCol, waveCol, clamp(vWave * 0.88, 0.0, 1.0));
 
-          // Silhouette rim clusters brightly; center stays airy so 3D meridians shine transparently!
-          float alpha = ((0.14 + vRim * 0.62) * (0.65 + 0.35 * vTwinkle) * vDensAtten) + vWave * 0.95;
+          float alpha = ((0.20 + vRim * 0.68) * (0.68 + 0.32 * vTwinkle) * vDensAtten) + vWave * 0.96;
           gl_FragColor = vec4(col * (core + halo) * alpha, 1.0);
         }
       `,
@@ -750,7 +825,37 @@ export class BodyRenderer {
     this.quantumPointBody.renderOrder = 3;
     this.body.add(this.quantumPointBody);
 
-    // Gossamer constellation micro-filament wireframe (visible softly in quantum & subtle in cyber)
+    // Gossamer constellation micro-filament wireframe (filtered to skip dense micro-triangles in eyeballs/lips/toes -> ZERO owl-eye rings!)
+    const filteredWirePts = [];
+    const edgeSeen = new Set();
+    const pushCleanEdge = (a, b) => {
+      const lo = a < b ? a : b;
+      const hi = a < b ? b : a;
+      const ek = lo * 20000 + hi;
+      if (edgeSeen.has(ek)) return;
+      edgeSeen.add(ek);
+      const ax = bp[a * 3], ay = bp[a * 3 + 1], az = bp[a * 3 + 2];
+      const bx = bp[b * 3], by = bp[b * 3 + 1], bz = bp[b * 3 + 2];
+      const my = (ay + by) * 0.5;
+      const mx = (ax + bx) * 0.5;
+      const mz = (az + bz) * 0.5;
+      const len = Math.hypot(bx - ax, by - ay, bz - az);
+      // Skip micro-triangles in eyeballs, eyelids, mouth, nostrils & dense toes!
+      if (my > 13.85 && len < 0.115) return;
+      if (my > 14.1 && my < 15.65 && Math.abs(mx) < 0.65 && mz > 0.55) return;
+      if (my < 1.25 && len < 0.095) return;
+      if (len < 0.055) return;
+      filteredWirePts.push(ax, ay, az, bx, by, bz);
+    };
+    for (let t = 0; t < bi.length; t += 3) {
+      const a = bi[t], b = bi[t + 1], c = bi[t + 2];
+      pushCleanEdge(a, b);
+      pushCleanEdge(b, c);
+      pushCleanEdge(c, a);
+    }
+    const cleanWireGeo = new THREE.BufferGeometry();
+    cleanWireGeo.setAttribute("position", new THREE.Float32BufferAttribute(filteredWirePts, 3));
+
     this.wireMat = new THREE.LineBasicMaterial({
       color: 0x6288f0,
       transparent: true,
@@ -758,7 +863,7 @@ export class BodyRenderer {
       blending: THREE.AdditiveBlending,
       depthWrite: false,
     });
-    this.wireMesh = new THREE.LineSegments(new THREE.WireframeGeometry(geo), this.wireMat);
+    this.wireMesh = new THREE.LineSegments(cleanWireGeo, this.wireMat);
     this.wireMesh.renderOrder = 2.5;
     this.body.add(this.wireMesh);
   }
@@ -1023,10 +1128,14 @@ export class BodyRenderer {
     shadow.renderOrder = 0.4;
     this.bronzeSpaceGroup.add(shadow);
 
-    // Monumental 2-tier dark patinated bronze cylinder plinths
+    // Monumental 2-tier dark patinated bronze cylinder plinths (strictly below feetY & depthTest: true!)
     const plinthSideMat = new THREE.ShaderMaterial({
       transparent: false,
+      depthTest: true,
       depthWrite: true,
+      polygonOffset: true,
+      polygonOffsetFactor: 2,
+      polygonOffsetUnits: 2,
       uniforms: {
         uCoreA: this.sharedUniforms.uCoreA,
         uCoreB: this.sharedUniforms.uCoreB,
@@ -1061,26 +1170,31 @@ export class BodyRenderer {
     });
 
     const tierLower = new THREE.Mesh(new THREE.CylinderGeometry(4.30, 4.58, 0.36, 96), plinthSideMat);
-    tierLower.position.y = this.feetY - 0.44;
+    tierLower.position.y = this.feetY - 0.48;
     tierLower.renderOrder = 1.0;
 
     const tierUpper = new THREE.Mesh(new THREE.CylinderGeometry(3.48, 3.66, 0.26, 96), plinthSideMat);
-    tierUpper.position.y = this.feetY - 0.13;
+    tierUpper.position.y = this.feetY - 0.17;
     tierUpper.renderOrder = 1.1;
 
-    // Gilded bronze trim rings around both plinth tiers
-    const trimMat = new THREE.MeshBasicMaterial({ color: 0xb88b3e });
+    // Gilded bronze trim rings around both plinth tiers (strictly below feet soles)
+    const trimMat = new THREE.MeshBasicMaterial({ color: 0xb88b3e, depthTest: true, depthWrite: true });
     const trim1 = new THREE.Mesh(new THREE.TorusGeometry(3.49, 0.028, 12, 96), trimMat);
     trim1.rotation.x = Math.PI / 2;
-    trim1.position.y = this.feetY - 0.004;
+    trim1.position.y = this.feetY - 0.044;
     const trim2 = new THREE.Mesh(new THREE.TorusGeometry(4.32, 0.026, 12, 96), trimMat);
     trim2.rotation.x = Math.PI / 2;
-    trim2.position.y = this.feetY - 0.26;
+    trim2.position.y = this.feetY - 0.30;
 
     // Engraved Bagua / 24-Mountain / 12-Shichen Obsidian-Gold Sundial Top Plate
+    // Strictly below feet soles + depthTest: true + polygonOffset so solid bronze feet 100% occlude engraved lines!
     const sundialMat = new THREE.ShaderMaterial({
       transparent: false,
+      depthTest: true,
       depthWrite: true,
+      polygonOffset: true,
+      polygonOffsetFactor: 2,
+      polygonOffsetUnits: 2,
       uniforms: {
         uT: this.sharedUniforms.uT,
         uFloorA: this.sharedUniforms.uFloorA,
@@ -1103,20 +1217,16 @@ export class BodyRenderer {
           float r = length(vP);
           float a = mod(atan(vP.x, vP.y) + 6.2831853, 6.2831853);
 
-          // Polished dark lacquer-obsidian bronze disc ground
           vec3 col = mix(vec3(0.055, 0.043, 0.028), vec3(0.024, 0.018, 0.012), smoothstep(0.2, 3.45, r));
 
-          // Concentric engraved antique-gold rings
           float c1 = exp(-pow((r - 3.32) * 32.0, 2.0));
           float c2 = exp(-pow((r - 2.68) * 34.0, 2.0));
           float c3 = exp(-pow((r - 1.98) * 32.0, 2.0));
           float c4 = exp(-pow((r - 1.24) * 30.0, 2.0));
 
-          // 12 Shichen sector dividers + 24 Mountain radial engravings
           float div12 = step(0.962, fract(a * 12.0 / 6.2831853 + 0.5)) * smoothstep(1.24, 1.32, r) * smoothstep(3.34, 3.26, r);
           float div24 = step(0.955, fract(a * 24.0 / 6.2831853)) * smoothstep(2.68, 2.74, r) * smoothstep(3.30, 3.22, r);
 
-          // 8 Bagua trigram geometric bar motifs in middle band (r ∈ [1.38, 1.88])
           float octIdx = floor(a * 8.0 / 6.2831853);
           float octF = fract(a * 8.0 / 6.2831853);
           float barSpan = smoothstep(0.18, 0.22, octF) * smoothstep(0.82, 0.78, octF);
@@ -1127,13 +1237,11 @@ export class BodyRenderer {
               exp(-pow((r - 1.80) * 28.0, 2.0))
           ) * barSpan;
 
-          // Active Shichen sector warm molten-gold illumination
           float actAngle = mod(uActiveBranchIdx * 0.52359877, 6.2831853);
           float dAct = abs(mod(a - actAngle + 3.14159265, 6.2831853) - 3.14159265);
           float actSector = smoothstep(0.28, 0.22, dAct) * smoothstep(1.98, 2.06, r) * smoothstep(3.32, 3.24, r);
           float pulse = 0.80 + 0.20 * sin(uT * 2.2);
 
-          // Contact shadow right under statue feet
           float footShad = 1.0 - exp(-r * r * 0.95) * 0.55;
 
           col += uFloorA * ((c1 + c2 + c3 + c4) * 0.42 + div12 * 0.44 + div24 * 0.34 + triBars * 0.48);
@@ -1145,7 +1253,7 @@ export class BodyRenderer {
     });
     const sundialTop = new THREE.Mesh(new THREE.CircleGeometry(3.47, 96), sundialMat);
     sundialTop.rotation.x = -Math.PI / 2;
-    sundialTop.position.y = this.feetY + 0.003;
+    sundialTop.position.y = this.feetY - 0.036;
     sundialTop.renderOrder = 1.2;
 
     this.bronzeSpaceGroup.add(tierLower, tierUpper, trim1, trim2, sundialTop);
@@ -1823,7 +1931,7 @@ export class BodyRenderer {
         else rightCurves.push(curveRec);
 
         const coreGeo = buildVariableTubeGeometry(
-          curve, segCount, 8, s.uStart, s.uEnd, s.arcOffset, 1.0, null, normalFn, 0.008, k
+          curve, segCount, 8, s.uStart, s.uEnd, s.arcOffset, 1.0, null, normalFn, 0.012, k
         );
         const matFront = makeCoreMat(mInfo.color, false);
         const matFar = makeCoreMat(mInfo.color, true);
@@ -1838,7 +1946,7 @@ export class BodyRenderer {
         merRoot.add(mFar, mFront);
 
         const glowGeo = buildVariableTubeGeometry(
-          curve, segCount, 8, s.uStart, s.uEnd, s.arcOffset, 2.65, null, normalFn, 0.008, k
+          curve, segCount, 8, s.uStart, s.uEnd, s.arcOffset, 2.65, null, normalFn, 0.012, k
         );
         const gFront = new THREE.Mesh(glowGeo, makeGlowMat(false));
         const gFar = new THREE.Mesh(glowGeo, makeGlowMat(true));
@@ -2233,11 +2341,14 @@ export class BodyRenderer {
   getCyberBeaconsProjected(camera, W, H) {
     if (this.worldId !== "cyber" || !this.cyberBeaconMeshes.length) return [];
     this.cyberEqGroup.updateMatrixWorld(true);
+    const bodyCenterDist = camera.position.length();
     const out = [];
     for (let i = 0; i < this.cyberBeaconMeshes.length; i++) {
       const m = this.cyberBeaconMeshes[i];
       m.getWorldPosition(this._tmpV1);
       const worldZ = this._tmpV1.z;
+      const distToCam = this._tmpV1.distanceTo(camera.position);
+      const isBehindBody = distToCam > bodyCenterDist + 0.45;
       this._tmpV2.copy(this._tmpV1).project(camera);
       if (this._tmpV2.z < -1 || this._tmpV2.z > 1) {
         out.push({ idx: i, visible: false });
@@ -2245,9 +2356,8 @@ export class BodyRenderer {
       }
       const sx = (this._tmpV2.x * 0.5 + 0.5) * W;
       const sy = (-this._tmpV2.y * 0.5 + 0.5) * H;
-      // Depth factor: front beacons are crisp 1.0, rear beacons behind body are softly dimmed 0.45
-      const depthFactor = THREE.MathUtils.clamp((worldZ + 6.5) / 13.0, 0.0, 1.0);
-      out.push({ idx: i, visible: true, sx, sy, depthFactor });
+      const depthFactor = THREE.MathUtils.clamp((worldZ + 6.8) / 13.6, 0.0, 1.0);
+      out.push({ idx: i, visible: true, sx, sy, depthFactor, isBehindBody });
     }
     return out;
   }

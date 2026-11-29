@@ -73,6 +73,7 @@ export class CameraController {
     this.autoSpin = this.orbitMode === "spin";
     this.isMacroFocused = false;
     this.lastInteractMs = performance.now();
+    this.lastWheelMs = 0;
 
     this.tween = null;
     this._onInteract = opts.onInteract || (() => {});
@@ -88,6 +89,7 @@ export class CameraController {
     if (this.dragging || this.tween) return true;
     if (Math.abs(this.yawVel) > 0.002 || Math.abs(this.pitchVel) > 0.002) return true;
     if (Math.abs(this.targetZoom - this.zoom) > 0.002) return true;
+    if (this.targetZoom > 1.001) return true;
     if (this.lookTarget.distanceToSquared(this.desiredLookTarget) > 1e-4) return true;
     return nowMs - this.lastInteractMs < 2000;
   }
@@ -320,8 +322,10 @@ export class CameraController {
    */
   applyWheelDelta(deltaY) {
     this.tween = null;
+    this.lastWheelMs = performance.now();
     const factor = Math.exp(deltaY * 0.0011);
-    this.targetZoom = clamp(this.targetZoom * factor, 0.18, 1.38);
+    // Lock panorama zoom-out ceiling to 1.05 (elastic rebound settles to 1.00 golden framing!)
+    this.targetZoom = clamp(this.targetZoom * factor, 0.18, 1.05);
 
     if (this.isMacroFocused && this.macroFocusTarget) {
       if (this.targetZoom > 0.24) {
@@ -477,6 +481,12 @@ export class CameraController {
           const target = this.anchorYaw + sway;
           this.yaw += shortestAngleDelta(this.yaw, target) * (1 - Math.exp(-3.2 * safeDt));
         }
+      }
+
+      // Elastic rebound: if user wheeled slightly past 1.00 (up to 1.05), gently settle back to 1.00 golden framing
+      if (!this.dragging && this.targetZoom > 1.0 && nowMs - this.lastWheelMs > 160) {
+        this.targetZoom += (1.0 - this.targetZoom) * (1 - Math.exp(-8.5 * safeDt));
+        if (Math.abs(this.targetZoom - 1.0) < 0.002) this.targetZoom = 1.0;
       }
 
       const lerpAlpha = 1 - Math.exp(-10 * safeDt);

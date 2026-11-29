@@ -436,17 +436,17 @@ async function bootstrap() {
         L.cy = topSafe + availH * 0.50;
         L.f = L.Rr / DIAL_DESIGN_RADIUS;
       } else if (currentWorld.id === "bronze") {
-        // World 2: Left vertical calligraphy (~110px) + optional right museum scroll (~356px) + bottom gilded ruler
+        // World 2: Left vertical calligraphy (~110px) + optional right museum scroll + sleek 2-tier bottom ruler
         const leftSafe = 104;
         const rightW = rightOpen ? 356 : 16;
         L.panelLeft = W - rightW;
-        const topSafe = 24;
-        const botSafe = 132;
+        const topSafe = 32;
+        const botSafe = 104;
         const availH = Math.max(290, H - topSafe - botSafe);
         const availW = Math.max(300, W - rightW - leftSafe);
-        L.Rr = Math.max(138, Math.min(availH / 2.18, availW / 2.25));
+        L.Rr = Math.max(134, Math.min(availH / 2.28, availW / 2.30));
         L.cx = leftSafe + availW * 0.50;
-        L.cy = topSafe + availH * 0.49;
+        L.cy = topSafe + availH * 0.472;
         L.f = L.Rr / DIAL_DESIGN_RADIUS;
       } else {
         // World 1 (Cyber): Compact top-left chrono pod + optional right tactical wing (~354px) + bottom console
@@ -476,7 +476,8 @@ async function bootstrap() {
 
     camCtrl.fitLayout(W, H, L.cx, L.cy, L.Rr);
     dialRenderer.interactive = currentMode !== "wallpaper";
-    dialRenderer.rebuildSVG(L);
+    const ringScale = currentWorld.id === "quantum" && currentMode === "app" ? 0.93 : 1.0;
+    dialRenderer.rebuildSVG(L, ringScale);
     bodyRenderer.updateScale(dpr, L.f);
   }
 
@@ -507,7 +508,7 @@ async function bootstrap() {
     }
 
     ui.updateMeridianCard(displayIdx, manualShichenIdx !== null);
-    ui.updateClock1Hz(T, hf, realIdx, smoothFps);
+    ui.updateClock1Hz(T, hf, realIdx, smoothFps, displayIdx, manualShichenIdx !== null);
 
     camCtrl.update(dt, nowMs);
 
@@ -553,9 +554,9 @@ async function bootstrap() {
 
     if (currentWorld.id === "cyber") {
       const projected = bodyRenderer.getCyberBeaconsProjected(camera, L.W, L.H);
-      ui.updateCyberBeacons(projected, displayIdx, macroSuppress);
+      ui.updateCyberBeacons(projected, displayIdx, macroSuppress, landmarks.getLastRects(), L);
     } else {
-      ui.updateCyberBeacons([], displayIdx, true);
+      ui.updateCyberBeacons([], displayIdx, true, [], L);
     }
   }
 
