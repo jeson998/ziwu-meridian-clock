@@ -443,16 +443,16 @@ export class BodyRenderer {
           float frSoft = pow(e, 1.20);
           vec3 rimCol = mix(uRimA, uRimB, smoothstep(0.45, 0.92, frSharp));
 
-          vec3 col = obsidian * (0.85 + 0.35 * d1 + 0.22 * d2);
-          col += uContour * contour * (0.14 + 0.26 * frSoft + scanWake * 0.42 + scanLaser * 0.65);
-          col += uRimB * majorContour * (0.12 + 0.20 * frSoft + scanWake * 0.28);
-          col += uContour * microGrid * (0.12 + 0.22 * frSoft + scanWake * 0.34);
-          col += rimCol * (frSharp * 0.72 + frSoft * 0.20);
-          col += uScanCol * (scanLaser * (0.38 + 0.26 * frSoft) + scanWake * 0.085);
-          col += uSpec * spec * vAO;
+          vec3 col = obsidian * (0.82 + 0.30 * d1 + 0.18 * d2);
+          col += uContour * contour * (0.11 + 0.21 * frSoft + scanWake * 0.34 + scanLaser * 0.52);
+          col += uRimB * majorContour * (0.095 + 0.16 * frSoft + scanWake * 0.22);
+          col += uContour * microGrid * (0.095 + 0.18 * frSoft + scanWake * 0.28);
+          col += rimCol * (frSharp * 0.58 + frSoft * 0.16);
+          col += uScanCol * (scanLaser * (0.30 + 0.20 * frSoft) + scanWake * 0.068);
+          col += uSpec * spec * 0.82 * vAO;
 
-          // Solid near-opaque core (0.95) blocks back clutter completely with zero black holes!
-          col = clamp(col, vec3(0.0), vec3(1.10));
+          // Calm deep cyan-obsidian core (0.95) makes complementary molten-gold meridian jump off screen!
+          col = clamp(col, vec3(0.0), vec3(0.92));
           gl_FragColor = vec4(col, 0.95);
         }
       `,
@@ -590,22 +590,22 @@ export class BodyRenderer {
           float nv = max(dot(N, V), 0.001);
 
           float yNorm = clamp(vL.y / 16.3, 0.0, 1.0);
-          float castGrain = (hash31(floor(vL * 42.0)) - 0.5) * 0.012;
-          vec3 baseBronze = mix(uCoreA, uCoreB, 0.34 + 0.48 * yNorm + 0.18 * vAO) + castGrain;
-          float ridgeBurnish = smoothstep(0.60, 0.98, vAO);
-          vec3 albedo = mix(baseBronze * 0.56, baseBronze * 1.42, ridgeBurnish);
-          float rough = mix(0.44, 0.19, ridgeBurnish);
-          vec3 F0 = vec3(0.76, 0.56, 0.25);
+          float castGrain = (hash31(floor(vL * 42.0)) - 0.5) * 0.010;
+          vec3 baseBronze = mix(uCoreA, uCoreB, 0.30 + 0.50 * yNorm + 0.20 * vAO) + castGrain;
+          float ridgeBurnish = smoothstep(0.62, 0.98, vAO);
+          vec3 albedo = mix(baseBronze * 0.54, baseBronze * 1.32, ridgeBurnish);
+          float rough = mix(0.46, 0.20, ridgeBurnish);
+          vec3 F0 = vec3(0.64, 0.50, 0.28);
 
-          // Strong 45° front-upper warm spotlight sculpts pectorals, abs, clavicles, nose bridge & brow!
+          // Restrained warm museum gallery 3-point lighting (deep antique obsidian-bronze so 24K gold + cinnabar meridian dominates!)
           vec3 Lkey = normalize(vec3(-0.34, 0.68, 0.72));
-          vec3 Ckey = vec3(1.58, 1.24, 0.78);
+          vec3 Ckey = vec3(1.28, 1.06, 0.74);
           vec3 Lfill = normalize(vec3(0.72, 0.28, 0.56));
-          vec3 Cfill = vec3(0.56, 0.42, 0.26);
+          vec3 Cfill = vec3(0.46, 0.37, 0.26);
           vec3 Lrim = normalize(vec3(0.32, 0.64, -0.78));
-          vec3 Crim = vec3(1.18, 0.90, 0.50);
+          vec3 Crim = vec3(0.96, 0.78, 0.48);
 
-          vec3 col = albedo * vec3(0.20, 0.16, 0.12) * (0.48 + 0.52 * vAO);
+          vec3 col = albedo * vec3(0.17, 0.14, 0.11) * (0.48 + 0.52 * vAO);
 
           vec3 dirs[3];
           vec3 cols[3];
@@ -616,29 +616,27 @@ export class BodyRenderer {
           for (int i = 0; i < 3; i++) {
             vec3 L = dirs[i];
             float ndl = max(dot(N, L), 0.0);
-            float wrap = clamp((dot(N, L) + 0.28) / 1.28, 0.0, 1.0);
+            float wrap = clamp((dot(N, L) + 0.26) / 1.26, 0.0, 1.0);
             vec3 H = safeN(L + V);
             float ndh = max(dot(N, H), 0.0);
             float vdh = max(dot(V, H), 0.0);
             vec3 F = F0 + (1.0 - F0) * pow(1.0 - vdh, 5.0);
             float D = D_GGX(ndh, rough);
             float vis = 0.25 / max(nv * max(ndl, 0.12), 0.08);
-            vec3 specTerm = F * D * vis * 0.28 * ndl;
-            vec3 diffTerm = albedo * wrap * 0.84;
-            col += (diffTerm + specTerm) * cols[i] * mix(0.52, 1.0, vAO);
+            vec3 specTerm = F * D * vis * 0.24 * ndl;
+            vec3 diffTerm = albedo * wrap * 0.74;
+            col += (diffTerm + specTerm) * cols[i] * mix(0.50, 1.0, vAO);
           }
 
-          // Broad Blinn-Phong bronze museum sheen across chest, clavicles & thighs
           vec3 Hkey = safeN(Lkey + V);
-          float satinSheen = pow(max(dot(N, Hkey), 0.0), 14.0) * max(dot(N, Lkey), 0.0);
-          col += vec3(0.85, 0.64, 0.32) * satinSheen * 0.22 * (0.4 + 0.6 * vAO);
+          float satinSheen = pow(max(dot(N, Hkey), 0.0), 16.0) * max(dot(N, Lkey), 0.0);
+          col += vec3(0.74, 0.58, 0.34) * satinSheen * 0.15 * (0.4 + 0.6 * vAO);
 
-          // Grazing burnished gold-bronze rim outlining sculpture silhouette
-          float fresnel = pow(1.0 - nv, 2.6);
-          col += mix(uRimA, uRimB, ridgeBurnish) * fresnel * (0.38 + 0.24 * vAO);
+          float fresnel = pow(1.0 - nv, 2.7);
+          col += mix(uRimA, uRimB, ridgeBurnish) * fresnel * (0.30 + 0.20 * vAO);
 
-          col *= mix(0.88, 1.0, smoothstep(0.0, 2.0, vL.y));
-          gl_FragColor = vec4(clamp(col, vec3(0.0), vec3(0.92)), 1.0);
+          col *= mix(0.86, 1.0, smoothstep(0.0, 2.0, vL.y));
+          gl_FragColor = vec4(clamp(col, vec3(0.0), vec3(0.74)), 1.0);
         }
       `,
     });
@@ -813,10 +811,11 @@ export class BodyRenderer {
           float halo = exp(-d * d * 6.0) * 0.40;
 
           vec3 baseCol = mix(uRimA, uRimB, clamp(vY * 0.56 + vR * 0.44, 0.0, 1.0));
-          vec3 waveCol = mix(uActiveMain, uActiveHot, clamp(vWave * 0.75, 0.0, 1.0));
-          vec3 col = mix(baseCol, waveCol, clamp(vWave * 0.88, 0.0, 1.0));
+          // Resonating stardust ignites in radiant amber-gold as the active qi wave glides through!
+          vec3 waveCol = mix(uActiveMain, uActiveHot, clamp(vWave * 0.72, 0.0, 1.0));
+          vec3 col = mix(baseCol, waveCol, clamp(vWave * 0.94, 0.0, 1.0));
 
-          float alpha = ((0.20 + vRim * 0.68) * (0.68 + 0.32 * vTwinkle) * vDensAtten) + vWave * 0.96;
+          float alpha = ((0.16 + vRim * 0.54) * (0.68 + 0.32 * vTwinkle) * vDensAtten) + vWave * 1.15;
           gl_FragColor = vec4(col * (core + halo) * alpha, 1.0);
         }
       `,
@@ -1528,10 +1527,10 @@ export class BodyRenderer {
       blending: THREE.AdditiveBlending,
       uniforms: this.acuMat.uniforms,
       vertexShader: acuVS,
-      fragmentShader: acuFS(0.28),
+      fragmentShader: acuFS(0.46),
     });
 
-    // 2) Core Subcutaneous / Inlaid Meridian Shader (supports Cyber radar, Bronze inlaid gold, Quantum aurora)
+    // 2) Core Subcutaneous / Inlaid Meridian Shader (1.42x prominent active core + razor-bright centerline + lush HDR glow)
     const coreVS = `
       attribute float aGlobalU;
       attribute float aArcLen;
@@ -1561,11 +1560,12 @@ export class BodyRenderer {
         float cometU = clamp((uCycle - ${BEATS.ORIGIN_END.toFixed(3)}) / ${(BEATS.FLOW_END - BEATS.ORIGIN_END).toFixed(3)}, 0.0, 1.0);
         float inFlow = smoothstep(0.11, 0.15, uCycle) * (1.0 - smoothstep(0.79, 0.85, uCycle));
         float distBehind = cometU - aGlobalU;
-        float cometHead = inFlow * exp(-pow(distBehind / 0.032, 2.0));
+        float cometHead = inFlow * exp(-pow(distBehind / 0.036, 2.0));
 
+        // Active meridian swells to 1.42x anatomical radius (up to ~2.0x at comet head) for instant visual authority!
         float radiusDelta = mix(
           -aBaseR * (1.0 - uBgRadiusScale),
-          aBaseR * (0.16 + cometHead * 0.58),
+          aBaseR * (0.42 + cometHead * 0.65),
           uActive
         );
         vec3 baseP = applyBreath(position, aBodyNormal, uT);
@@ -1647,17 +1647,21 @@ export class BodyRenderer {
             float cometTip = flowWindow * exp(-pow((distBehind - 0.006) / 0.018, 2.0));
 
             // Cyber laser-sweep meridian excitation (only when not bronze)
-            float scanBoost = (1.0 - uBronzeEngrave) * exp(-pow((vLocalY - uScanY) * 3.8, 2.0)) * 0.32;
+            float scanBoost = (1.0 - uBronzeEngrave) * exp(-pow((vLocalY - uScanY) * 3.8, 2.0)) * 0.24;
 
-            float cylCore = 0.38 + 0.62 * f;
-            float baseMod = mix(0.66 + 0.34 * chevPano, 1.0, macroMix);
-            vec3 baseStream = uActiveMain * (0.24 + 0.18 * dLight) * cylCore * baseMod;
-            vec3 chevLight = mix(uActiveMain, uActiveHot, mix(0.82, 0.72, macroMix)) * chevron * (mix(0.68, 0.52, macroMix) + comet * 0.52);
-            vec3 cometLight = mix(uActiveMain, uActiveHot, 0.36 + 0.48 * cometTip) * (comet * 0.52 + cometTip * 0.42);
+            // High-prominence full-length constant baseline + razor-bright centerline filament pow(f, 2.2)
+            float cylCore = 0.50 + 0.50 * f;
+            float centerFilament = pow(max(f, 1e-4), 2.2);
+            float baseMod = mix(0.78 + 0.22 * chevPano, 1.0, macroMix);
+            vec3 baseStream = uActiveMain * (0.62 + 0.24 * dLight) * cylCore * baseMod;
+            vec3 filamentLight = mix(uActiveMain, uActiveHot, 0.60) * centerFilament * (0.44 + 0.28 * chevron);
+            vec3 chevLight = mix(uActiveMain, uActiveHot, mix(0.84, 0.74, macroMix)) * chevron * (mix(0.68, 0.52, macroMix) + comet * 0.54);
+            vec3 cometLight = mix(uActiveMain, uActiveHot, 0.44 + 0.48 * cometTip) * (comet * 0.62 + cometTip * 0.52);
             vec3 scanLight = uScanCol * scanBoost;
 
-            vec3 actCol = clamp((baseStream + chevLight + cometLight + scanLight) * vRegAtten, vec3(0.0), vec3(1.12));
-            if (uFar > 0.5) actCol *= 0.24;
+            // Calibrated HDR ceiling (1.48) hits bloom sweet-spot while vRegAtten protects facial/sacral detail
+            vec3 actCol = clamp((baseStream + filamentLight + chevLight + cometLight + scanLight) * vRegAtten, vec3(0.0), vec3(1.48));
+            if (uFar > 0.5) actCol *= 0.52;
 
             gl_FragColor = vec4(mix(dimCol, actCol, uActive), 1.0);
           }
@@ -1744,12 +1748,13 @@ export class BodyRenderer {
             float comet = flowWindow * tipMask * tailDecay;
             float cometTip = flowWindow * exp(-pow((distBehind - 0.008) / 0.022, 2.0));
 
-            vec3 col = mix(uActiveGlow, uActiveHot, clamp(cometTip * 0.52 + chevron * 0.42, 0.0, 1.0));
+            vec3 col = mix(uActiveGlow, uActiveHot, clamp(cometTip * 0.44 + chevron * 0.24, 0.0, 1.0));
             float envAtten = vRegAtten * vRegAtten;
-            float alpha = (0.048 + chevron * mix(0.32, 0.22, macroMix) + comet * 0.22 + cometTip * 0.18) * softEdge * envAtten;
-            if (uFar > 0.5) alpha *= 0.22;
+            // 1.6x boosted full-length saturated outer aura (amber / cinnabar flame / rose-gold) wrapping the gold core!
+            float alpha = (0.22 + chevron * mix(0.42, 0.30, macroMix) + comet * 0.34 + cometTip * 0.24) * softEdge * envAtten;
+            if (uFar > 0.5) alpha *= 0.48;
 
-            gl_FragColor = vec4(clamp(col * alpha, vec3(0.0), vec3(0.68)), 1.0);
+            gl_FragColor = vec4(clamp(col * alpha, vec3(0.0), vec3(0.96)), 1.0);
           }
         `,
       });
@@ -1946,7 +1951,7 @@ export class BodyRenderer {
         merRoot.add(mFar, mFront);
 
         const glowGeo = buildVariableTubeGeometry(
-          curve, segCount, 8, s.uStart, s.uEnd, s.arcOffset, 2.65, null, normalFn, 0.012, k
+          curve, segCount, 8, s.uStart, s.uEnd, s.arcOffset, 3.25, null, normalFn, 0.012, k
         );
         const gFront = new THREE.Mesh(glowGeo, makeGlowMat(false));
         const gFar = new THREE.Mesh(glowGeo, makeGlowMat(true));
@@ -2231,14 +2236,14 @@ export class BodyRenderer {
     this.bgMode = mode;
 
     if (mode === "hairline") {
-      this.sharedUniforms.uBgOpacity.value = 0.085;
-      this.sharedUniforms.uBgRadiusScale.value = 0.44;
+      this.sharedUniforms.uBgOpacity.value = 0.045;
+      this.sharedUniforms.uBgRadiusScale.value = 0.38;
     } else if (mode === "solo") {
       this.sharedUniforms.uBgOpacity.value = 0.0;
-      this.sharedUniforms.uBgRadiusScale.value = 0.40;
+      this.sharedUniforms.uBgRadiusScale.value = 0.36;
     } else {
-      this.sharedUniforms.uBgOpacity.value = 0.36;
-      this.sharedUniforms.uBgRadiusScale.value = 0.88;
+      this.sharedUniforms.uBgOpacity.value = 0.34;
+      this.sharedUniforms.uBgRadiusScale.value = 0.86;
     }
 
     this._syncMeridianVisibility();
@@ -2392,6 +2397,9 @@ export class BodyRenderer {
     this.bronzeStatueMesh.visible = world.id === "bronze";
     this.quantumPointBody.visible = world.id === "quantum";
 
+    if (this.organOctaMat) {
+      this.organOctaMat.color.setRGB(...world.activeMain);
+    }
     this.wireMat.color.setHex(world.bodyWire);
     this.wireMat.opacity = world.bodyWireOpacity;
     this.wireMesh.visible = world.bodyWireOpacity > 0.001 && world.id !== "bronze";
