@@ -1,60 +1,87 @@
 <!DOCTYPE html>
-<html lang="zh-CN" data-theme="jade">
+<html lang="zh-CN" data-world="cyber" data-theme="cyber">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='28' fill='%2307151c' stroke='%23e8c373' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='10' fill='%2368cbb7'/%3E%3C/svg%3E" />
-  <title>子午流注 · 全息经络仪</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='28' fill='%2304101a' stroke='%2300e8ff' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='10' fill='%23ffd66b'/%3E%3C/svg%3E" />
+  <title>子午流注 · 三界全息经络仪 v0.4.0</title>
   <link rel="stylesheet" href="css/style.css" />
 </head>
-<body class="mode-app">
+<body class="mode-app" data-world="cyber">
   <canvas id="gl"></canvas>
   <svg id="dial" viewBox="0 0 1000 1000"></svg>
+  <div id="cyber-beacons" aria-label="三维赤道十二地支全息信标"></div>
   <svg id="landmark-lines" viewBox="0 0 1000 1000" aria-hidden="true"></svg>
   <div id="landmarks" aria-label="起止与当令要穴地标"></div>
   <svg id="callout" viewBox="0 0 1000 1000"></svg>
 
-  <!-- App Mode: Floating Top Pill Toolbar -->
-  <header id="topbar" role="toolbar" focusgroup="toolbar wrap" aria-label="经络仪视图与导引控制" aria-controls="gl">
-    <div class="brand-chip serif">
-      <span class="brand-dot"></span>
-      <span>子午流注</span>
+  <!-- ==================== WORLD 1 (CYBER): Top-Left Tactical Chrono Pod ==================== -->
+  <section id="cyber-chrono" class="world-only world-cyber" aria-label="赛博医枢战术时钟舱">
+    <div class="cc-head">
+      <span class="cc-dot"></span>
+      <span class="cc-tag mono">BIOMETRIC CHRONO // UTC+8</span>
     </div>
-
-    <div class="pill-group" role="group" aria-label="东方主题切换">
-      <button type="button" class="pill-btn active" data-theme-btn="jade" aria-pressed="true" title="玄金琉璃">琉璃</button>
-      <button type="button" class="pill-btn" data-theme-btn="ink" aria-pressed="false" title="宣纸水墨">水墨</button>
-      <button type="button" class="pill-btn" data-theme-btn="aurora" aria-pressed="false" title="极光星枢">极光</button>
+    <div class="cc-time-row">
+      <div class="cc-time thin"><span id="cc-hm">--:--</span><small id="cc-s">--</small></div>
+      <div class="cc-date" id="cc-date">—</div>
     </div>
-
-    <span class="tb-sep" role="separator" aria-orientation="vertical"></span>
-
-    <div class="pill-group" role="group" aria-label="背景经脉图层">
-      <button type="button" class="pill-btn active" data-bg-btn="hairline" aria-pressed="true" title="微丝净空：其余11经压暗为极细轮廓（默认）">微丝</button>
-      <button type="button" class="pill-btn" data-bg-btn="solo" aria-pressed="false" title="独显本经：隐藏其余11条非当令经脉">独显</button>
-      <button type="button" class="pill-btn" data-bg-btn="all" aria-pressed="false" title="十二经全览：同时展示全部十二正经">全览</button>
+    <div class="cc-meridian-row">
+      <span id="cc-shichen" class="cc-shichen">—</span>
+      <span id="cc-meridian" class="cc-meridian serif">—</span>
     </div>
-
-    <span class="tb-sep" role="separator" aria-orientation="vertical"></span>
-
-    <div class="search-wrap">
-      <input id="quick-search" type="search" placeholder="搜穴位 · 内关/ST36" autocomplete="off" />
-      <div id="search-pop"></div>
+    <div class="cc-spec-bar"><i id="cc-prog"></i></div>
+    <div class="cc-beat-line">
+      <span id="cc-beat-txt">① 脏腑生发</span>
+      <span id="cc-dir" class="cc-dir">—</span>
     </div>
+  </section>
 
-    <button type="button" id="btn-replay" class="icon-btn" title="从脏腑生发重播 8 秒循经导引并归位最佳观赏角">↻ 重播</button>
-    <button type="button" id="btn-labels" class="icon-btn active" aria-pressed="true" title="显示或隐藏起/要/止三大地标轻签">轻签</button>
-    <button type="button" id="btn-spin" class="icon-btn" aria-pressed="false" title="切换智能定角微摆 / 360° 环绕自转">环绕</button>
-    <button type="button" id="btn-reset" class="icon-btn" title="双击画布也可复位至当令最佳全景">复位</button>
-    <button type="button" id="btn-widget" class="icon-btn" title="切换至桌面悬浮摆件">摆件</button>
-    <button type="button" id="btn-wallpaper" class="icon-btn" aria-pressed="false" title="开启或关闭动态桌面壁纸层">壁纸</button>
-    <span id="fps-badge" class="thin">-- FPS</span>
+  <!-- ==================== WORLD 2 (BRONZE): Left Vertical Song Calligraphy Colophon ==================== -->
+  <section id="bronze-colophon" class="world-only world-bronze" aria-label="鎏金铜人竖排题跋">
+    <div class="bronze-seal" aria-hidden="true"><span>天圣</span><span>铜人</span></div>
+    <div class="bronze-vert-main serif" id="bc-title">未时 · 手太阳小肠经</div>
+    <div class="bronze-vert-sub">
+      <span id="bc-time" class="thin">北京时间 --:--</span>
+      <span class="bc-sep">·</span>
+      <span id="bc-range">—</span>
+      <span class="bc-sep">·</span>
+      <span id="bc-dir">—</span>
+    </div>
+  </section>
+
+  <!-- ==================== WORLD 3 (QUANTUM): Top Minimal Centered Ultra-Thin Clock ==================== -->
+  <header id="quantum-header" class="world-only world-quantum" aria-label="灵枢星脉极简时辰时钟">
+    <div class="qh-time thin"><span id="qh-hm">--:--</span><small id="qh-s">--</small></div>
+    <div class="qh-meta">
+      <span id="qh-meridian" class="serif">—</span>
+      <span class="qh-dot">·</span>
+      <span id="qh-beat">① 脏腑生发</span>
+    </div>
   </header>
 
-  <button type="button" id="panel-toggle" class="icon-btn">详卡</button>
+  <!-- Drawer / Inspect Wing Toggle Button (Always accessible in Quantum; collapse toggle in Cyber/Bronze) -->
+  <button type="button" id="panel-toggle" class="drawer-btn" aria-expanded="false" title="展开或收起养生详卡">
+    <span class="drawer-ico">☷</span>
+    <span id="panel-toggle-label">养生详卡</span>
+  </button>
 
-  <!-- Stage Footer: 4-Beat Live Guided Qi Bar + Manual Preview Return Pill -->
+  <!-- ==================== Floating Quick Search Modal Popover ==================== -->
+  <div id="search-modal" role="dialog" aria-label="快速检索穴位">
+    <div class="search-wrap">
+      <input id="quick-search" type="search" placeholder="搜穴位 · 如 听宫/SI19/足三里/内关" autocomplete="off" />
+      <button type="button" id="search-close" class="mini-close" title="关闭搜索">✕</button>
+    </div>
+    <div id="search-pop"></div>
+  </div>
+
+  <!-- ==================== Stage Footer: Preview Pill + World-Specific Bottom Controls ==================== -->
   <div id="stage-footer">
+    <div id="preview-banner">
+      <span id="preview-label">正在预览其他时辰</span>
+      <button type="button" id="btn-return-live">返回实时当令</button>
+    </div>
+
+    <!-- Compact 4-Beat Live Guided Qi Bar (Cyber & Bronze) -->
     <div id="beat-bar" aria-live="polite">
       <div class="beat-steps">
         <span class="beat-step" data-beat="0">① 脏腑生发</span>
@@ -68,14 +95,72 @@
       <div class="beat-track"><i id="beat-prog"></i></div>
     </div>
 
-    <div id="preview-banner">
-      <span id="preview-label">正在预览其他时辰</span>
-      <button type="button" id="btn-return-live">返回实时当令</button>
+    <!-- WORLD 2 (BRONZE): Horizontal 12-Branch Gilded Plaque Ruler -->
+    <nav id="bronze-ruler" class="world-only world-bronze" aria-label="十二地支鎏金琴键长尺"></nav>
+
+    <!-- WORLD 1 & 2 (CYBER / BRONZE): Unified Bottom World Console -->
+    <div id="world-console" role="toolbar" focusgroup="toolbar wrap" aria-label="三界展示与视图控制台" aria-controls="gl">
+      <div class="pill-group world-switcher" role="group" aria-label="三大展示世界切换">
+        <button type="button" class="pill-btn active" data-world-btn="cyber" aria-pressed="true" title="模式一：赛博医枢 · 3D 浑天仪与激光断层扫描">◈ 赛博医枢</button>
+        <button type="button" class="pill-btn" data-world-btn="bronze" aria-pressed="false" title="模式二：鎏金铜人 · 故宫黑金实体铜人雕塑">鼎 鎏金铜人</button>
+        <button type="button" class="pill-btn" data-world-btn="quantum" aria-pressed="false" title="模式三：灵枢星脉 · 去外壳星尘生命体与 90% 无界画幅">✦ 灵枢星脉</button>
+      </div>
+
+      <span class="tb-sep" role="separator" aria-orientation="vertical"></span>
+
+      <button type="button" id="btn-reset" class="icon-btn home-btn" title="一键平滑归位全身正中央（快捷键 R / Home / Esc 或双击画布）">⌖ 归位</button>
+      <button type="button" id="btn-replay" class="icon-btn" title="从脏腑生发重播 8 秒循经导引">↻ 导引</button>
+
+      <div class="pill-group" role="group" aria-label="背景经脉图层">
+        <button type="button" class="pill-btn active" data-bg-btn="hairline" aria-pressed="true" title="微丝净空">微丝</button>
+        <button type="button" class="pill-btn" data-bg-btn="solo" aria-pressed="false" title="独显本经">独显</button>
+        <button type="button" class="pill-btn" data-bg-btn="all" aria-pressed="false" title="十二经全览">全览</button>
+      </div>
+
+      <button type="button" id="btn-labels" class="icon-btn active" aria-pressed="true" title="显示或隐藏起/要/止三大地标轻签">轻签</button>
+      <button type="button" id="btn-spin" class="icon-btn" aria-pressed="false" title="切换智能定角微摆 / 360° 环绕自转">环绕</button>
+      <button type="button" id="btn-search-open" class="icon-btn" title="快速搜索 67 个核心穴位 (Ctrl+K)">⌕ 搜穴</button>
+      <button type="button" id="btn-widget" class="icon-btn" title="切换至桌面悬浮摆件">摆件</button>
+      <button type="button" id="btn-wallpaper" class="icon-btn" aria-pressed="false" title="开启或关闭动态桌面壁纸层">壁纸</button>
+      <span id="fps-badge" class="thin">-- FPS</span>
+    </div>
+
+    <!-- WORLD 3 (QUANTUM): Floating Glass Capsule Dock (90% Borderless Gallery) -->
+    <div id="quantum-dock" class="world-only world-quantum" aria-label="灵枢星脉悬浮胶囊坞">
+      <div class="pill-group world-switcher" role="group" aria-label="三大展示世界切换">
+        <button type="button" class="pill-btn" data-world-btn="cyber" aria-pressed="false" title="赛博医枢">◈ 赛博</button>
+        <button type="button" class="pill-btn" data-world-btn="bronze" aria-pressed="false" title="鎏金铜人">鼎 铜人</button>
+        <button type="button" class="pill-btn active" data-world-btn="quantum" aria-pressed="true" title="灵枢星脉">✦ 星脉</button>
+      </div>
+
+      <span class="qd-sep"></span>
+
+      <div id="quantum-dots" class="quantum-dots" aria-label="十二地支流光微点拨盘"></div>
+
+      <span class="qd-sep"></span>
+
+      <div id="qd-gist" class="qd-gist serif">—</div>
+
+      <button type="button" id="qd-xue" class="qd-xue" title="点击一键微距推镜特写当令要穴">
+        <span id="qd-xue-name">✦ —</span>
+        <em>↗</em>
+      </button>
+
+      <div class="qd-actions">
+        <button type="button" class="icon-btn home-btn" data-action="reset" title="归位正中央 (R / Home / Esc)">⌖ 归位</button>
+        <button type="button" class="icon-btn" data-action="replay" title="重播循经导引">↻</button>
+        <button type="button" class="icon-btn" data-action="search" title="搜穴 (Ctrl+K)">⌕</button>
+      </div>
     </div>
   </div>
 
-  <!-- Right Micro-Crystal Glass Panel -->
+  <!-- ==================== Right Adaptive Detail Panel / Inspect Wing / Museum Plaque / Gallery Drawer ==================== -->
   <aside id="panel">
+    <div class="panel-top-bar">
+      <span id="panel-world-badge" class="mono">CYBER TACTICAL INSPECT</span>
+      <button type="button" id="panel-close-btn" class="mini-close" title="收起侧栏">✕</button>
+    </div>
+
     <div class="clock-row">
       <div id="clk" class="thin"><span id="clk-hm">--:--</span><small id="clk-s">--</small></div>
       <div class="city-meta">
@@ -84,7 +169,7 @@
       </div>
     </div>
 
-    <div class="hr"></div>
+    <div class="hr panel-clock-hr"></div>
 
     <div class="panel-tabs">
       <button class="tab-btn active" data-tab="shichen">当令流注</button>
@@ -121,7 +206,7 @@
           <span class="xue-zoom-cta">推镜特写 ↗</span>
         </div>
 
-        <div class="hr"></div>
+        <div class="hr legend-hr"></div>
         <div id="legend"></div>
       </section>
 
@@ -138,11 +223,11 @@
     <div id="disc">以上为传统养生文化科普参考，不能替代医疗诊断</div>
   </aside>
 
-  <!-- Compact Desktop Widget Mode Overlays -->
+  <!-- ==================== Compact Desktop Widget Mode Overlays ==================== -->
   <div id="widget-bar">
     <div id="widget-drag" class="widget-drag serif">⋮⋮ 子午流注</div>
     <div class="widget-btns">
-      <button id="wb-theme" title="切换主题">主题</button>
+      <button id="wb-theme" title="切换展示世界">赛博</button>
       <button id="wb-pin" title="窗口置顶">置顶</button>
       <button id="wb-app" title="展开完整桌面应用">⤢ 展开主窗</button>
     </div>

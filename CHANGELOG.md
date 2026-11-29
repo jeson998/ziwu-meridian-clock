@@ -5,6 +5,27 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-11-29
+
+### 重磅重构：三界全息展示世界（Added / Major Architectural Upgrade）
+- **彻底废除旧版“换色伪主题”，打造三套三维空间架构、人体渲染管线与 UI 交互界面截然不同的旗舰展示世界**（支持 `?world=cyber|bronze|quantum`、顶部/底部世界切换器、Rust 系统托盘菜单与 Lively 属性联动，并向下兼容旧 `jade/ink/aurora` 配置自动映射）：
+  - **◈ 模式一：【赛博医枢 · Cyber Holo-Core】（默认）**：
+    - 隐藏 2D 平面圆环，在 3D 透视主场景中环绕人体构建**三维交错旋转全息浑天仪**（赤道双轨时辰星轨环 + 12 枚三维投影可点击全息地支信标 + 逆向斜交陀螺测绘环 + 极轴校准环）与脚下全息雷达透视坐标网格地台；
+    - 全新 **`CyberScanShell` 单通道深海黑曜内核着色管线**（`NormalBlending`, `depthWrite: true`, `alpha=0.95`），采用抗锯齿 `fwidth` 水平解剖等高断层线 + 斜向微网格 + 双层电光青冷白 Fresnel 护盾 + **6 秒周期 3D 实体生物激光扫描环**与旋转八面体全息脏腑核心；
+    - 专属**四角斜切科幻战术 HUD**：左上角 `BIOMETRIC CHRONO // UTC+8` 战术时钟舱、右上角可折叠切角检视翼板与底部居中科幻控制台。
+  - **鼎 模式二：【鎏金铜人 · 国宝展陈】（`Imperial Bronze`）**：
+    - 致敬北宋《天圣针灸铜人》与故宫黑金典藏：切换为极纯粹**博物院暖黑天鹅绒聚光暗房**（零科幻星空噪点），人体脚下升起双层实体**乌金古铜镌刻八卦/二十四山日晷圆坛底座**（当令时辰扇区温润鎏金发亮）；
+    - 全新 **`BronzeStatueMat` 100% 不透明实体 PBR 雕塑管线**（`transparent: false, depthWrite: true`），三点博物馆布光 + GGX 金属微表面高光 + 解剖折痕 AO，锁骨/胸腹/肩胛与背肌立体厚重；**“外刻经络，熔金入脉”**（关闭背面 X-Ray 透视，真实实心铜人配合智能最佳视角优雅转身，非当令呈暗金镌刻细槽，当令化作滚烫赤金熔岩流光）；
+    - 专属**故宫黑金画轴排版**：左侧朱砂篆印（`天圣/铜人`）+ 竖排宋刻烫金书法题跋、底部**横向十二地支鎏金琴键长尺**与右侧东方黑金典藏笺卡。
+  - **✦ 模式三：【灵枢星脉 · 粒子星体】（`Quantum Star-Body`）**：
+    - **零多边形外壳**：完全隐藏人体皮肤网格，将 13,380 个三维解剖顶点升格为 **`QuantumPointBody` 生物发光星尘点云生命体** + 星群微丝连线，并搭配深空极光紫青宇宙粒子星环；
+    - **气血引力波星尘共振（Qi-Wave Particle Resonance）**：每帧实时将当令经脉双侧气血波头坐标 `uWavePosL / uWavePosR` 传入星尘顶点着色器，波头滑过处半径 `1.95` 范围内星尘实时泛起径向引力波纹与青碧/紫金电离高亮；
+    - 专属 **90% 无界沉浸艺术画廊 UI**：右侧详卡默认收起（提供右上角 `☷ 养生详卡` 抽屉开关，点击穴位自动滑出、退出特写自动收起），顶部极简居中超细时钟 + 底部悬浮毛玻璃流光胶囊坞（整合世界切换、十二地支微点拨盘、一句要义与要穴一键推镜）。
+
+### 底层硬伤根治（Fixed）
+- **根治「穴位缩放拉远后人物偏离中央」Bug（`camera-controller.js` & `main.js`）**：记录进入穴位特写时的 `macroFocusTarget`，在鼠标滚轮拉远（`zoom > 0.24`）时以 `smoothstep(0.24, 0.72, targetZoom)` 实时将 `desiredLookTarget` 平滑归零至 `(0, 0, 0)`；拉远至 `zoom >= 0.72` 时自动解除微距并触发 `onExitMacro` 清除穴位靶环、引线气泡与返回当令页签；全模式控制台新增醒目 **`⌖ 归位`（Home）按钮**（支持快捷键 `R` / `Home` / `Esc` 与双击画布），并按各世界实际左右 HUD 遮挡精确校准 `stageCenterX`（`quantum` 严格居中于 `W * 0.50`）。
+- **根治「人物后背肩胛骨局部透明黑洞穿帮」Bug（`body-renderer.js`）**：彻底移除静态未位移的 `depthMesh` 深度预写冲突，统一抽离共享 `applyBreath()` GLSL 位移函数在体壳、经脉、辉光与穴位之间 100% 同步，并以三套物理自洽的单通道/实体/无壳渲染管线从根源上杜绝任何深度裁切黑洞。
+
 ## [0.3.0] - 2026-11-29
 
 ### 新增与核心重塑（Added / Major Upgrade）
@@ -54,7 +75,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 First public release. 首个正式版（.NET 8 WinForms + WebView2 + Three.js）。
 
-[Unreleased]: https://github.com/jeson998/ziwu-meridian-clock/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/jeson998/ziwu-meridian-clock/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/jeson998/ziwu-meridian-clock/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/jeson998/ziwu-meridian-clock/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/jeson998/ziwu-meridian-clock/compare/v0.1.0...v0.2.0
 [1.1.0]: https://github.com/jeson998/ziwu-meridian-clock/compare/v1.0.0...v1.1.0

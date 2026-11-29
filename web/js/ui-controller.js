@@ -1,13 +1,26 @@
-import { THEME_ORDER, THEMES } from "./themes.js";
+import { WORLD_ORDER, WORLDS, resolveWorldId } from "./themes.js";
 import { getBeatState } from "./meridian-topology.js";
 
 const WEEK = "日一二三四五六";
 const p2 = (n) => String(n).padStart(2, "0");
 
+const SHORT_ORGAN = {
+  GB: "胆", LR: "肝", LU: "肺", LI: "大肠", ST: "胃", SP: "脾",
+  HT: "心", SI: "小肠", BL: "膀胱", KI: "肾", PC: "心包", TE: "三焦",
+};
+
+const WORLD_PANEL_BADGES = {
+  cyber: "CYBER TACTICAL INSPECT // 12-MERIDIAN",
+  bronze: "天圣铜人 · 典藏经脉笺",
+  quantum: "LINGSHU ARCHIVE · 养生详卡",
+};
+
 /**
- * v0.3.0 Responsive 3-Mode UI Controller + 1Hz DOM Throttle + 4-Beat Live Guided Qi Bar
- * Handles App, Widget, and Wallpaper modes, background meridian layer modes, replay/labels,
- * toolbar roving-tabindex fallback, Rust IPC, and Lively Wallpaper property sync.
+ * v0.4.0 Three-World Adaptive UI Controller:
+ * - World 1 (cyber):   Top-left tactical chrono pod + 3D-projected gimbal beacons + chamfered right wing + bottom console
+ * - World 2 (bronze):  Left vertical Song calligraphy colophon + vermilion seal + bottom 12-branch gilded ruler + black-gold plaque
+ * - World 3 (quantum): Top minimal ultra-thin clock + collapsed-by-default drawer + floating glass capsule dock (90% pure canvas)
+ * - Unified 1Hz DOM throttle, Home/R/Esc recenter shortcuts, Rust IPC & Lively sync.
  */
 export class UIController {
   constructor(ziwuData, acupoints, callbacks) {
@@ -21,15 +34,43 @@ export class UIController {
     this.lastBeatKey = null;
     this.lastBeatIdx = -1;
     this.selectedAcupointCode = null;
-    this.currentTheme = "jade";
+    this.currentWorld = "cyber";
     this.currentMode = "app";
     this.currentBgMode = "hairline";
     this.labelsEnabled = true;
     this.wallpaperEnabled = false;
     this.widgetTopmost = false;
+    this.drawerOpen = false;
+    this.panelCollapsed = false;
 
     this.$ = {
-      topbar: document.getElementById("topbar"),
+      console: document.getElementById("world-console"),
+      cyberBeacons: document.getElementById("cyber-beacons"),
+      ccHm: document.getElementById("cc-hm"),
+      ccS: document.getElementById("cc-s"),
+      ccDate: document.getElementById("cc-date"),
+      ccShichen: document.getElementById("cc-shichen"),
+      ccMeridian: document.getElementById("cc-meridian"),
+      ccProg: document.getElementById("cc-prog"),
+      ccBeatTxt: document.getElementById("cc-beat-txt"),
+      ccDir: document.getElementById("cc-dir"),
+      bcTitle: document.getElementById("bc-title"),
+      bcTime: document.getElementById("bc-time"),
+      bcRange: document.getElementById("bc-range"),
+      bcDir: document.getElementById("bc-dir"),
+      bronzeRuler: document.getElementById("bronze-ruler"),
+      qhHm: document.getElementById("qh-hm"),
+      qhS: document.getElementById("qh-s"),
+      qhMeridian: document.getElementById("qh-meridian"),
+      qhBeat: document.getElementById("qh-beat"),
+      quantumDots: document.getElementById("quantum-dots"),
+      qdGist: document.getElementById("qd-gist"),
+      qdXue: document.getElementById("qd-xue"),
+      qdXueName: document.getElementById("qd-xue-name"),
+      panelWorldBadge: document.getElementById("panel-world-badge"),
+      panelCloseBtn: document.getElementById("panel-close-btn"),
+      panelToggle: document.getElementById("panel-toggle"),
+      panelToggleLabel: document.getElementById("panel-toggle-label"),
       clkHm: document.getElementById("clk-hm"),
       clkS: document.getElementById("clk-s"),
       date: document.getElementById("date"),
@@ -61,16 +102,18 @@ export class UIController {
       btnLabels: document.getElementById("btn-labels"),
       btnSpin: document.getElementById("btn-spin"),
       btnReset: document.getElementById("btn-reset"),
+      btnSearchOpen: document.getElementById("btn-search-open"),
       btnWidget: document.getElementById("btn-widget"),
       btnWallpaper: document.getElementById("btn-wallpaper"),
       fpsBadge: document.getElementById("fps-badge"),
+      searchModal: document.getElementById("search-modal"),
+      searchClose: document.getElementById("search-close"),
       quickSearch: document.getElementById("quick-search"),
       searchPop: document.getElementById("search-pop"),
       acuFilter: document.getElementById("acu-filter"),
       acuList: document.getElementById("acu-list"),
       acuDetail: document.getElementById("acu-detail"),
       panel: document.getElementById("panel"),
-      panelToggle: document.getElementById("panel-toggle"),
       wcTime: document.getElementById("wc-time"),
       wcMeridian: document.getElementById("wc-meridian"),
       wcXue: document.getElementById("wc-xue"),
@@ -82,7 +125,12 @@ export class UIController {
       wbHide: document.getElementById("wb-hide"),
     };
 
+    this._cyberBeaconEls = [];
+    this._bronzeKeyEls = [];
+    this._quantumDotEls = [];
+
     this._buildLegend();
+    this._buildWorldBranchSelectors();
     this._renderAcupointList("");
     this._bindEvents();
     this._installToolbarRovingFallback();
@@ -99,10 +147,9 @@ export class UIController {
   }
 
   _installToolbarRovingFallback() {
-    // Only install roving-tabindex fallback when native HTML focusgroup is unavailable
-    if (!this.$.topbar || "focusGroup" in HTMLElement.prototype) return;
-    const bar = this.$.topbar;
-    const items = Array.from(bar.querySelectorAll("button, input"));
+    if (!this.$.console || "focusGroup" in HTMLElement.prototype) return;
+    const bar = this.$.console;
+    const items = Array.from(bar.querySelectorAll("button"));
     if (!items.length) return;
     items.forEach((el, i) => (el.tabIndex = i === 0 ? 0 : -1));
     bar.addEventListener("focusin", ({ target }) => {
@@ -111,17 +158,11 @@ export class UIController {
       }
     });
     bar.addEventListener("keydown", (e) => {
-      if (document.activeElement?.tagName === "INPUT" && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
-        return; // Allow text cursor navigation inside quick-search
-      }
-      const rtl = getComputedStyle(bar).direction === "rtl";
       const idx = items.indexOf(document.activeElement);
       if (idx < 0) return;
       let nextIdx = -1;
-      if (e.key === "ArrowRight") nextIdx = (idx + (rtl ? -1 : 1) + items.length) % items.length;
-      else if (e.key === "ArrowLeft") nextIdx = (idx + (rtl ? 1 : -1) + items.length) % items.length;
-      else if (e.key === "Home") nextIdx = 0;
-      else if (e.key === "End") nextIdx = items.length - 1;
+      if (e.key === "ArrowRight") nextIdx = (idx + 1) % items.length;
+      else if (e.key === "ArrowLeft") nextIdx = (idx - 1 + items.length) % items.length;
       if (nextIdx >= 0) {
         e.preventDefault();
         items[nextIdx].focus();
@@ -131,10 +172,6 @@ export class UIController {
 
   _buildLegend() {
     const frag = document.createDocumentFragment();
-    const shortOrgan = {
-      GB: "胆", LR: "肝", LU: "肺", LI: "大肠", ST: "胃", SP: "脾",
-      HT: "心", SI: "小肠", BL: "膀胱", KI: "肾", PC: "心包", TE: "三焦",
-    };
     this.ziwu.order.forEach((k, idx) => {
       const m = this.ziwu.meridians[k];
       const btn = document.createElement("button");
@@ -142,7 +179,7 @@ export class UIController {
       btn.dataset.idx = String(idx);
       btn.dataset.k = k;
       btn.title = `${this.ziwu.branches[idx]}时 · ${m.name}`;
-      btn.innerHTML = `<i style="background:${m.color}"></i><span>${this.ziwu.branches[idx]}·${shortOrgan[k] || m.short}</span>`;
+      btn.innerHTML = `<i style="background:${m.color}"></i><span>${this.ziwu.branches[idx]}·${SHORT_ORGAN[k] || m.short}</span>`;
       btn.addEventListener("click", () => this.cb.onSelectShichen(idx));
       frag.appendChild(btn);
     });
@@ -150,20 +187,135 @@ export class UIController {
     this.$.legend.appendChild(frag);
   }
 
+  _buildWorldBranchSelectors() {
+    // 1) World 1 (Cyber) 12 3D-projected gimbal beacon badges
+    if (this.$.cyberBeacons) {
+      this.$.cyberBeacons.innerHTML = "";
+      this._cyberBeaconEls = [];
+      this.ziwu.order.forEach((k, idx) => {
+        const br = this.ziwu.branches[idx];
+        const m = this.ziwu.meridians[k];
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "cyber-beacon";
+        btn.dataset.idx = String(idx);
+        btn.title = `${br}时 (${this.ziwu.ranges[idx]}) · ${m.name}`;
+        btn.innerHTML = `<i>◈</i><span>${br}·${SHORT_ORGAN[k] || m.short}</span>`;
+        btn.style.display = "none";
+        btn.addEventListener("click", () => this.cb.onSelectShichen(idx));
+        this.$.cyberBeacons.appendChild(btn);
+        this._cyberBeaconEls.push(btn);
+      });
+    }
+
+    // 2) World 2 (Bronze) Horizontal 12-Branch Gilded Plaque Ruler
+    if (this.$.bronzeRuler) {
+      this.$.bronzeRuler.innerHTML = "";
+      this._bronzeKeyEls = [];
+      this.ziwu.order.forEach((k, idx) => {
+        const br = this.ziwu.branches[idx];
+        const m = this.ziwu.meridians[k];
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "bronze-key";
+        btn.dataset.idx = String(idx);
+        btn.title = `${br}时 (${this.ziwu.ranges[idx]}) · ${m.name}`;
+        btn.innerHTML = `<b>${br}</b><small>${SHORT_ORGAN[k] || m.short}</small>`;
+        btn.addEventListener("click", () => this.cb.onSelectShichen(idx));
+        this.$.bronzeRuler.appendChild(btn);
+        this._bronzeKeyEls.push(btn);
+      });
+    }
+
+    // 3) World 3 (Quantum) 12-Branch Luminous Micro-Dot Dial
+    if (this.$.quantumDots) {
+      this.$.quantumDots.innerHTML = "";
+      this._quantumDotEls = [];
+      this.ziwu.order.forEach((k, idx) => {
+        const br = this.ziwu.branches[idx];
+        const m = this.ziwu.meridians[k];
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "q-dot-btn";
+        btn.dataset.idx = String(idx);
+        btn.title = `${br}时 (${this.ziwu.ranges[idx]}) · ${m.name}`;
+        btn.textContent = br;
+        btn.addEventListener("click", () => this.cb.onSelectShichen(idx));
+        this.$.quantumDots.appendChild(btn);
+        this._quantumDotEls.push(btn);
+      });
+    }
+  }
+
+  updateCyberBeacons(projected, activeIdx, suppressed = false) {
+    if (!this._cyberBeaconEls.length) return;
+    if (this.currentWorld !== "cyber" || this.currentMode !== "app" || suppressed || !projected.length) {
+      for (const el of this._cyberBeaconEls) el.style.display = "none";
+      return;
+    }
+    for (const p of projected) {
+      const el = this._cyberBeaconEls[p.idx];
+      if (!el) continue;
+      if (!p.visible) {
+        el.style.display = "none";
+        continue;
+      }
+      const isAct = p.idx === activeIdx;
+      el.style.display = "inline-flex";
+      el.classList.toggle("active", isAct);
+      const opacity = isAct ? 1.0 : 0.42 + p.depthFactor * 0.56;
+      const scale = isAct ? 1.06 : 0.88 + p.depthFactor * 0.14;
+      el.style.opacity = opacity.toFixed(2);
+      el.style.transform = `translate3d(${p.sx.toFixed(1)}px, ${p.sy.toFixed(1)}px, 0) translate(-50%, -50%) scale(${scale.toFixed(2)})`;
+    }
+  }
+
+  isRightPanelVisible() {
+    if (this.currentMode !== "app") return false;
+    if (this.currentWorld === "quantum") return this.drawerOpen;
+    if (window.innerWidth <= 1020) return this.drawerOpen;
+    return !this.panelCollapsed;
+  }
+
+  setDrawerOpen(open, triggerLayout = true) {
+    this.drawerOpen = !!open;
+    if (this.currentWorld === "quantum" || window.innerWidth <= 1020) {
+      document.body.classList.toggle("drawer-open", this.drawerOpen);
+      this.panelCollapsed = !this.drawerOpen;
+    } else {
+      this.panelCollapsed = !open;
+      document.body.classList.toggle("panel-collapsed", this.panelCollapsed);
+    }
+    this.$.panelToggle?.setAttribute("aria-expanded", String(this.isRightPanelVisible()));
+    if (triggerLayout) this.cb.onLayoutChange?.();
+  }
+
+  openSearchModal() {
+    this.$.searchModal?.classList.add("open");
+    this.$.quickSearch?.focus();
+    if (this.$.quickSearch?.value.trim()) {
+      this._renderQuickSearch(this.$.quickSearch.value);
+    }
+  }
+
+  closeSearchModal() {
+    this.$.searchModal?.classList.remove("open");
+    this.$.searchPop?.classList.remove("open");
+  }
+
   _bindEvents() {
-    // Theme pills
-    document.querySelectorAll("[data-theme-btn]").forEach((btn) => {
+    // World switchers (in both bottom console and quantum capsule dock)
+    document.querySelectorAll("[data-world-btn]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        const id = btn.dataset.themeBtn;
-        this.cb.onSetTheme(id, true);
+        const id = btn.dataset.worldBtn;
+        this.cb.onSetWorld(id, true);
       });
     });
 
-    // Background meridian layer pills (hairline / solo / all)
+    // Background meridian layer pills
     document.querySelectorAll("[data-bg-btn]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        const mode = btn.dataset.bgBtn;
-        this.cb.onSetBgMode?.(mode);
+        this.cb.onSetBgMode?.(btn.dataset.bgBtn);
       });
     });
 
@@ -172,111 +324,116 @@ export class UIController {
       btn.addEventListener("click", () => this.switchTab(btn.dataset.tab));
     });
 
-    this.$.btnReplay?.addEventListener("click", () => {
-      this.cb.onReplay?.();
-    });
+    // Quantum dock compact actions
+    document.querySelectorAll("[data-action='reset']").forEach((b) =>
+      b.addEventListener("click", () => this.cb.onResetView())
+    );
+    document.querySelectorAll("[data-action='replay']").forEach((b) =>
+      b.addEventListener("click", () => this.cb.onReplay?.())
+    );
+    document.querySelectorAll("[data-action='search']").forEach((b) =>
+      b.addEventListener("click", () => this.openSearchModal())
+    );
 
+    this.$.btnReplay?.addEventListener("click", () => this.cb.onReplay?.());
     this.$.btnLabels?.addEventListener("click", () => {
       const on = this.cb.onToggleLabels?.();
       if (typeof on === "boolean") this.setLabelsState(on);
     });
-
-    this.$.btnSpin.addEventListener("click", () => {
+    this.$.btnSpin?.addEventListener("click", () => {
       const on = this.cb.onToggleSpin();
       this.setSpinState(on);
     });
+    this.$.btnReset?.addEventListener("click", () => this.cb.onResetView());
+    this.$.btnReturnLive?.addEventListener("click", () => this.cb.onReturnLive());
+    this.$.btnSearchOpen?.addEventListener("click", () => this.openSearchModal());
+    this.$.searchClose?.addEventListener("click", () => this.closeSearchModal());
 
-    this.$.btnReset.addEventListener("click", () => this.cb.onResetView());
-    this.$.btnReturnLive.addEventListener("click", () => this.cb.onReturnLive());
-
-    this.$.btnWidget.addEventListener("click", () => {
-      if (window.ipc) {
-        this.postHostIpc({ cmd: "set_mode", mode: "widget" });
-      } else {
-        this.cb.onSetMode("widget");
-      }
+    this.$.btnWidget?.addEventListener("click", () => {
+      if (window.ipc) this.postHostIpc({ cmd: "set_mode", mode: "widget" });
+      else this.cb.onSetMode("widget");
     });
 
-    this.$.btnWallpaper.addEventListener("click", () => {
+    this.$.btnWallpaper?.addEventListener("click", () => {
       this.wallpaperEnabled = !this.wallpaperEnabled;
       this.$.btnWallpaper.classList.toggle("active", this.wallpaperEnabled);
       this.$.btnWallpaper.setAttribute("aria-pressed", String(this.wallpaperEnabled));
       this.postHostIpc({ cmd: "toggle_wallpaper", enabled: this.wallpaperEnabled });
     });
 
-    this.$.xueCard.addEventListener("click", () => {
-      if (this._currentFeaturedCode) {
-        this.cb.onFocusAcupoint(this._currentFeaturedCode);
-      }
+    this.$.xueCard?.addEventListener("click", () => {
+      if (this._currentFeaturedCode) this.cb.onFocusAcupoint(this._currentFeaturedCode);
+    });
+    this.$.qdXue?.addEventListener("click", () => {
+      if (this._currentFeaturedCode) this.cb.onFocusAcupoint(this._currentFeaturedCode);
+    });
+    this.$.wcXue?.addEventListener("click", () => {
+      if (this._currentFeaturedCode) this.cb.onFocusAcupoint(this._currentFeaturedCode);
     });
 
-    this.$.wcXue.addEventListener("click", () => {
-      if (this._currentFeaturedCode) {
-        this.cb.onFocusAcupoint(this._currentFeaturedCode);
-      }
+    this.$.panelToggle?.addEventListener("click", () => {
+      this.setDrawerOpen(true, true);
+    });
+    this.$.panelCloseBtn?.addEventListener("click", () => {
+      this.setDrawerOpen(false, true);
     });
 
-    // Narrow panel toggle
-    this.$.panelToggle.addEventListener("click", () => {
-      this.$.panel.classList.toggle("collapsed");
-    });
-
-    // Quick search in top bar
-    this.$.quickSearch.addEventListener("input", (e) => {
+    // Quick search input
+    this.$.quickSearch?.addEventListener("input", (e) => {
       this._renderQuickSearch(e.target.value);
     });
-    this.$.quickSearch.addEventListener("focus", (e) => {
+    this.$.quickSearch?.addEventListener("focus", (e) => {
       if (e.target.value.trim()) this._renderQuickSearch(e.target.value);
     });
     document.addEventListener("click", (e) => {
-      if (!e.target.closest(".search-wrap")) {
-        this.$.searchPop.classList.remove("open");
+      if (
+        this.$.searchModal?.classList.contains("open") &&
+        !e.target.closest("#search-modal") &&
+        !e.target.closest("#btn-search-open") &&
+        !e.target.closest("[data-action='search']")
+      ) {
+        this.closeSearchModal();
       }
     });
 
     // Tab 2 acupoint filter
-    this.$.acuFilter.addEventListener("input", (e) => {
+    this.$.acuFilter?.addEventListener("input", (e) => {
       this._renderAcupointList(e.target.value);
     });
 
-    // Keyboard shortcuts: Ctrl+K focuses search, R replays qi cycle, Escape resets view
+    // Keyboard shortcuts: Ctrl+K search; R / Home / Escape smoothly recenter full body!
     window.addEventListener("keydown", (e) => {
+      const isInput = document.activeElement?.tagName === "INPUT";
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        this.$.quickSearch?.focus();
+        this.openSearchModal();
       } else if (e.key === "Escape") {
-        this.$.searchPop.classList.remove("open");
+        this.closeSearchModal();
         this.cb.onResetView();
-      } else if (
-        e.key.toLowerCase() === "r" &&
-        !e.ctrlKey &&
-        !e.metaKey &&
-        !e.altKey &&
-        document.activeElement?.tagName !== "INPUT"
-      ) {
-        this.cb.onReplay?.();
+      } else if (!isInput && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        if (e.key === "Home" || e.key.toLowerCase() === "r") {
+          e.preventDefault();
+          this.cb.onResetView();
+        }
       }
     });
 
     // Widget controls
-    this.$.wbDrag.addEventListener("mousedown", (e) => {
+    this.$.wbDrag?.addEventListener("mousedown", (e) => {
       if (e.button === 0) this.postHostIpc({ cmd: "start_drag" });
     });
-    this.$.wbTheme.addEventListener("click", () => {
-      const idx = (THEME_ORDER.indexOf(this.currentTheme) + 1) % THEME_ORDER.length;
-      this.cb.onSetTheme(THEME_ORDER[idx], true);
+    this.$.wbTheme?.addEventListener("click", () => {
+      const idx = (WORLD_ORDER.indexOf(this.currentWorld) + 1) % WORLD_ORDER.length;
+      this.cb.onSetWorld(WORLD_ORDER[idx], true);
     });
-    this.$.wbPin.addEventListener("click", () => {
+    this.$.wbPin?.addEventListener("click", () => {
       this.widgetTopmost = !this.widgetTopmost;
       this.$.wbPin.classList.toggle("active", this.widgetTopmost);
       this.postHostIpc({ cmd: "toggle_topmost" });
     });
-    this.$.wbApp.addEventListener("click", () => {
-      if (window.ipc) {
-        this.postHostIpc({ cmd: "set_mode", mode: "app" });
-      } else {
-        this.cb.onSetMode("app");
-      }
+    this.$.wbApp?.addEventListener("click", () => {
+      if (window.ipc) this.postHostIpc({ cmd: "set_mode", mode: "app" });
+      else this.cb.onSetMode("app");
     });
     this.$.wbHide?.addEventListener("click", () => {
       this.postHostIpc({ cmd: "hide_to_tray" });
@@ -319,7 +476,7 @@ export class UIController {
         row.className = "search-item";
         row.innerHTML = `<span><strong>${a.name}</strong><small>${a.code}</small></span><em>${m ? m.short : a.meridian}</em>`;
         row.addEventListener("click", () => {
-          this.$.searchPop.classList.remove("open");
+          this.closeSearchModal();
           this.$.quickSearch.value = "";
           this.cb.onFocusAcupoint(a.code);
         });
@@ -354,17 +511,44 @@ export class UIController {
     document.getElementById("tab-acupoints").classList.toggle("active", tabId === "acupoints");
   }
 
-  setThemeUI(themeId) {
-    this.currentTheme = themeId;
-    document.documentElement.setAttribute("data-theme", themeId);
-    document.querySelectorAll("[data-theme-btn]").forEach((b) => {
-      const on = b.dataset.themeBtn === themeId;
+  setWorldUI(worldId) {
+    const id = resolveWorldId(worldId);
+    this.currentWorld = id;
+    document.documentElement.setAttribute("data-world", id);
+    document.documentElement.setAttribute("data-theme", id);
+    document.body.setAttribute("data-world", id);
+
+    // World 3 (quantum) defaults to 90% borderless collapsed drawer; World 1 & 2 show their tactical/museum card
+    if (id === "quantum") {
+      this.drawerOpen = false;
+      this.panelCollapsed = true;
+      document.body.classList.remove("drawer-open", "panel-collapsed");
+    } else {
+      this.panelCollapsed = false;
+      this.drawerOpen = true;
+      document.body.classList.remove("panel-collapsed");
+      document.body.classList.toggle("drawer-open", window.innerWidth <= 1020 ? false : true);
+    }
+
+    document.querySelectorAll("[data-world-btn]").forEach((b) => {
+      const on = b.dataset.worldBtn === id;
       b.classList.toggle("active", on);
       b.setAttribute("aria-pressed", String(on));
     });
-    if (this.$.wbTheme && THEMES[themeId]) {
-      this.$.wbTheme.textContent = THEMES[themeId].shortLabel;
+
+    if (this.$.panelWorldBadge) {
+      this.$.panelWorldBadge.textContent = WORLD_PANEL_BADGES[id] || WORLD_PANEL_BADGES.cyber;
     }
+    if (this.$.panelToggleLabel) {
+      this.$.panelToggleLabel.textContent = id === "cyber" ? "战术检视" : "养生详卡";
+    }
+    if (this.$.wbTheme && WORLDS[id]) {
+      this.$.wbTheme.textContent = WORLDS[id].shortLabel;
+    }
+  }
+
+  setThemeUI(id) {
+    this.setWorldUI(id);
   }
 
   setBgModeUI(mode) {
@@ -391,28 +575,26 @@ export class UIController {
   }
 
   setSpinState(isSpinning) {
-    this.$.btnSpin.classList.toggle("active", isSpinning);
-    this.$.btnSpin.setAttribute("aria-pressed", String(isSpinning));
+    if (this.$.btnSpin) {
+      this.$.btnSpin.classList.toggle("active", isSpinning);
+      this.$.btnSpin.setAttribute("aria-pressed", String(isSpinning));
+    }
   }
 
   syncHostState(st) {
-    if (typeof st.wallpaperEnabled === "boolean") {
+    if (typeof st.wallpaperEnabled === "boolean" && this.$.btnWallpaper) {
       this.wallpaperEnabled = st.wallpaperEnabled;
       this.$.btnWallpaper.classList.toggle("active", st.wallpaperEnabled);
       this.$.btnWallpaper.setAttribute("aria-pressed", String(st.wallpaperEnabled));
     }
-    if (typeof st.widgetTopmost === "boolean") {
+    if (typeof st.widgetTopmost === "boolean" && this.$.wbPin) {
       this.widgetTopmost = st.widgetTopmost;
       this.$.wbPin.classList.toggle("active", st.widgetTopmost);
     }
   }
 
-  /**
-   * Updates the 4-beat live guided qi capsule with minimal DOM writes:
-   * step text only updates on meridian switch; active highlight only on beat transition.
-   */
   updateBeatBar(key, cycleU) {
-    if (!this.$.beatBar || !key) return;
+    if (!key) return;
     const state = getBeatState(key, cycleU, this.ziwu.meridians);
     if (key !== this.lastBeatKey) {
       this.lastBeatKey = key;
@@ -420,11 +602,15 @@ export class UIController {
         if (state.steps[i]) el.textContent = state.steps[i];
       });
     }
-    if (state.beatIdx !== this.lastBeatIdx) {
+    if (state.beatIdx !== this.lastBeatIdx || key !== this._lastBeatHeaderKey) {
       this.lastBeatIdx = state.beatIdx;
+      this._lastBeatHeaderKey = key;
       this.$.beatSteps.forEach((el, i) => {
         el.classList.toggle("active", i === state.beatIdx);
       });
+      const stepTxt = state.steps[state.beatIdx] || "";
+      if (this.$.ccBeatTxt) this.$.ccBeatTxt.textContent = stepTxt;
+      if (this.$.qhBeat) this.$.qhBeat.textContent = stepTxt;
     }
     if (this.$.beatProg) {
       this.$.beatProg.style.setProperty("--cycle-p", cycleU.toFixed(4));
@@ -437,6 +623,11 @@ export class UIController {
       this.$.acuDetail.innerHTML =
         '<div class="acu-empty">点击 3D 人体上的穴位光点，或从下方选择任意常用要穴，镜头将自动平滑推近并展开同身寸定位与按揉手法。</div>';
       this.$.acuList.querySelectorAll(".acu-chip").forEach((c) => c.classList.remove("selected"));
+      this.switchTab("shichen");
+      // In World 3 (quantum), exiting acupoint macro auto-closes drawer to restore 90% pure gallery!
+      if (this.currentWorld === "quantum" && this.drawerOpen) {
+        this.setDrawerOpen(false, true);
+      }
       return;
     }
 
@@ -458,7 +649,7 @@ export class UIController {
       <div class="acu-field"><label>主治功效</label>${info.benefit}</div>
       <div class="acu-field"><label>日常按揉手法</label>${info.method}</div>
       <div class="acu-actions">
-        <button type="button" class="icon-btn active" id="acu-btn-reset">复位全景视图</button>
+        <button type="button" class="icon-btn home-btn" id="acu-btn-reset">⌖ 归位全景</button>
         <button type="button" class="icon-btn" id="acu-btn-back-tab">返回当令流注</button>
       </div>
     `;
@@ -472,7 +663,7 @@ export class UIController {
 
     if (this.currentMode === "app") {
       this.switchTab("acupoints");
-      this.$.panel.classList.remove("collapsed");
+      this.setDrawerOpen(true, true);
     }
   }
 
@@ -486,7 +677,9 @@ export class UIController {
     const br = this.ziwu.branches[displayIdx];
     const rng = this.ziwu.ranges[displayIdx];
     this._currentFeaturedCode = m.featuredAcupoint;
+    const shortXue = m.xue.name.split("（")[0];
 
+    // Right panel
     this.$.sc.textContent = `${br}时 · ${rng} · 五行属${m.element}`;
     this.$.titleName.textContent = m.name;
     this.$.titleBadge.textContent = isManualPreview ? "预览" : "当令";
@@ -501,8 +694,30 @@ export class UIController {
     this.$.xueName.textContent = m.xue.name;
     this.$.xueHow.textContent = m.xue.how;
 
+    // World 1 (Cyber) Top-left Chrono Pod
+    if (this.$.ccShichen) this.$.ccShichen.textContent = `${br}时 · ${rng}`;
+    if (this.$.ccMeridian) this.$.ccMeridian.textContent = m.name;
+    if (this.$.ccDir) this.$.ccDir.textContent = m.dir.split("（")[0].trim();
+
+    // World 2 (Bronze) Left Vertical Calligraphy Colophon & 12-Branch Ruler
+    if (this.$.bcTitle) this.$.bcTitle.textContent = `${br}时 · ${m.name}`;
+    if (this.$.bcRange) this.$.bcRange.textContent = rng;
+    if (this.$.bcDir) this.$.bcDir.textContent = m.dir;
+    this._bronzeKeyEls.forEach((b, i) => b.classList.toggle("active", i === displayIdx));
+
+    // World 3 (Quantum) Top Header & Floating Glass Dock
+    if (this.$.qhMeridian) this.$.qhMeridian.textContent = `${br}时 · ${m.name}`;
+    if (this.$.qdGist) this.$.qdGist.textContent = m.gist;
+    if (this.$.qdXueName) this.$.qdXueName.textContent = `✦ ${shortXue}`;
+    this._quantumDotEls.forEach((b, i) => {
+      const on = i === displayIdx;
+      b.classList.toggle("active", on);
+      b.textContent = on ? `${br}·${SHORT_ORGAN[key] || m.short}` : this.ziwu.branches[i];
+    });
+
+    // Widget capsule
     this.$.wcMeridian.textContent = `${br}时 · ${m.name}`;
-    this.$.wcXueName.textContent = m.xue.name.split("（")[0];
+    this.$.wcXueName.textContent = shortXue;
 
     this.$.legend.querySelectorAll("button").forEach((b) => {
       b.classList.toggle("on", b.dataset.k === key);
@@ -525,11 +740,18 @@ export class UIController {
     const ss = p2(T.s);
     if (this.$.clkHm.textContent !== hm) this.$.clkHm.textContent = hm;
     if (this.$.clkS.textContent !== ss) this.$.clkS.textContent = ss;
+    if (this.$.ccHm && this.$.ccHm.textContent !== hm) this.$.ccHm.textContent = hm;
+    if (this.$.ccS && this.$.ccS.textContent !== ss) this.$.ccS.textContent = ss;
+    if (this.$.qhHm && this.$.qhHm.textContent !== hm) this.$.qhHm.textContent = hm;
+    if (this.$.qhS && this.$.qhS.textContent !== ss) this.$.qhS.textContent = ss;
+    if (this.$.bcTime) this.$.bcTime.textContent = `北京时间 ${hm}`;
     if (this.$.wcTime.textContent !== hm) this.$.wcTime.textContent = hm;
 
     const D = T.date;
     const dateStr = `${D.getFullYear()}年${D.getMonth() + 1}月${D.getDate()}日 周${WEEK[D.getDay()]}`;
+    const shortDate = `${D.getMonth() + 1}/${D.getDate()} 周${WEEK[D.getDay()]}`;
     if (this.$.date.textContent !== dateStr) this.$.date.textContent = dateStr;
+    if (this.$.ccDate && this.$.ccDate.textContent !== shortDate) this.$.ccDate.textContent = shortDate;
 
     if (this.$.tclk) {
       const tc = `${hm}\n${D.getFullYear()}/${D.getMonth() + 1}/${D.getDate()}`;
@@ -544,6 +766,7 @@ export class UIController {
 
     this.$.prog.style.setProperty("--prog", pctStr);
     this.$.knob.style.setProperty("--prog", pctStr);
+    this.$.ccProg?.style.setProperty("--prog", pctStr);
     this.$.el.textContent = `已过 ${Math.floor(eHours * 60)} 分 · ${Math.round(pct * 100)}%`;
     this.$.rm.textContent = `剩余 ${Math.floor(remainSec / 60)} 分 ${p2(remainSec % 60)} 秒`;
 

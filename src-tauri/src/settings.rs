@@ -25,7 +25,8 @@ pub struct Settings {
     pub embed_mode: String,
     /// Show live wallpaper across all monitors
     pub all_monitors: bool,
-    /// "jade" (玄金琉璃), "ink" (宣纸水墨), "aurora" (极光星枢)
+    /// "cyber" (赛博医枢), "bronze" (鎏金铜人), "quantum" (灵枢星脉)
+    #[serde(alias = "world")]
     pub theme: String,
     /// "high" (丝滑高帧), "balanced" (智能均衡), "eco" (极致省电)
     pub perf_mode: String,
@@ -54,7 +55,7 @@ impl Default for Settings {
             wallpaper_enabled: false,
             embed_mode: "auto".to_string(),
             all_monitors: false,
-            theme: "jade".to_string(),
+            theme: "cyber".to_string(),
             perf_mode: "balanced".to_string(),
             spin: 60,
             safe_mode: false,
@@ -109,9 +110,12 @@ impl Settings {
         if self.embed_mode != "auto" && self.embed_mode != "bottom" {
             self.embed_mode = "auto".to_string();
         }
-        if !matches!(self.theme.as_str(), "jade" | "ink" | "aurora") {
-            self.theme = "jade".to_string();
-        }
+        self.theme = match self.theme.as_str() {
+            "cyber" | "jade" => "cyber".to_string(),
+            "bronze" | "ink" => "bronze".to_string(),
+            "quantum" | "aurora" => "quantum".to_string(),
+            _ => "cyber".to_string(),
+        };
         if !matches!(self.perf_mode.as_str(), "high" | "balanced" | "eco") {
             self.perf_mode = "balanced".to_string();
         }

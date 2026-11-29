@@ -36,6 +36,7 @@ pub enum UserEvent {
 #[derive(Debug, Deserialize)]
 struct IpcMessage {
     cmd: String,
+    world: Option<String>,
     theme: Option<String>,
     perf: Option<String>,
     spin: Option<u32>,
@@ -73,7 +74,8 @@ struct AppState {
 impl AppState {
     fn build_url(&self, view: &str, insets: Option<(i32, i32, i32, i32)>) -> String {
         let mut url = format!(
-            "https://ziwu.localhost/index.html?mode={view}&theme={}&q={}&perf={}&spin={}",
+            "https://ziwu.localhost/index.html?mode={view}&world={}&theme={}&q={}&perf={}&spin={}",
+            self.settings.theme,
             self.settings.theme,
             self.settings.quality_code(),
             self.settings.perf_mode,
@@ -98,13 +100,14 @@ impl AppState {
     fn state_json(&self) -> String {
         serde_json::json!({
             "type": "state",
+            "world": self.settings.theme,
             "theme": self.settings.theme,
             "perf": self.settings.perf_mode,
             "spin": self.settings.spin,
             "mode": self.settings.mode,
             "wallpaperEnabled": self.settings.wallpaper_enabled,
             "widgetTopmost": self.settings.widget_topmost,
-            "version": "0.3.0"
+            "version": "0.4.0"
         })
         .to_string()
     }
@@ -394,14 +397,17 @@ impl AppState {
         }
     }
 
-    fn set_theme(&mut self, theme: &str) {
-        if !matches!(theme, "jade" | "ink" | "aurora") {
-            return;
-        }
-        self.settings.theme = theme.into();
+    fn set_theme(&mut self, world: &str) {
+        let canonical = match world {
+            "cyber" | "jade" => "cyber",
+            "bronze" | "ink" => "bronze",
+            "quantum" | "aurora" => "quantum",
+            _ => return,
+        };
+        self.settings.theme = canonical.into();
         self.settings.save();
         self.tray.sync(&self.settings);
-        self.broadcast_json(&format!(r#"{{"type":"theme","v":"{theme}"}}"#));
+        self.broadcast_json(&format!(r#"{{"type":"world","v":"{canonical}"}}"#));
     }
 
     fn set_perf(&mut self, perf: &str) {
@@ -542,9 +548,9 @@ impl AppState {
                     }
                 }
             }
-            "set_theme" => {
-                if let Some(t) = msg.theme.as_deref() {
-                    self.set_theme(t);
+            "set_world" | "set_theme" => {
+                if let Some(w) = msg.world.as_deref().or(msg.theme.as_deref()) {
+                    self.set_theme(w);
                 }
             }
             "set_perf" => {
@@ -618,9 +624,9 @@ impl AppState {
                 self.rebuild_wallpapers(target);
                 self.broadcast_json(&self.state_json());
             }
-            "theme_jade" => self.set_theme("jade"),
-            "theme_ink" => self.set_theme("ink"),
-            "theme_aurora" => self.set_theme("aurora"),
+            "world_cyber" | "theme_jade" => self.set_theme("cyber"),
+            "world_bronze" | "theme_ink" => self.set_theme("bronze"),
+            "world_quantum" | "theme_aurora" => self.set_theme("quantum"),
             "perf_high" => self.set_perf("high"),
             "perf_balanced" => self.set_perf("balanced"),
             "perf_eco" => self.set_perf("eco"),

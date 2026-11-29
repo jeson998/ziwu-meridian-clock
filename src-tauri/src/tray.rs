@@ -22,9 +22,9 @@ pub struct TrayHandles {
     pub _tray: TrayIcon,
     pub mi_toggle_widget: CheckMenuItem,
     pub mi_toggle_wallpaper: CheckMenuItem,
-    pub mi_theme_jade: CheckMenuItem,
-    pub mi_theme_ink: CheckMenuItem,
-    pub mi_theme_aurora: CheckMenuItem,
+    pub mi_world_cyber: CheckMenuItem,
+    pub mi_world_bronze: CheckMenuItem,
+    pub mi_world_quantum: CheckMenuItem,
     pub mi_perf_high: CheckMenuItem,
     pub mi_perf_balanced: CheckMenuItem,
     pub mi_perf_eco: CheckMenuItem,
@@ -47,7 +47,7 @@ impl TrayHandles {
         let icon = Icon::from_rgba(rgba, w, h).map_err(|e| format!("加载托盘图标失败: {e}"))?;
 
         let menu = Menu::new();
-        let title = MenuItem::with_id("title", "子午流注·全息经络仪 v0.3.0", false, None);
+        let title = MenuItem::with_id("title", "子午流注·全息经络仪 v0.4.0", false, None);
         let mi_open_app = MenuItem::with_id("open_app", "打开交互主窗  (Ctrl+Alt+Z)", true, None);
         let mi_toggle_widget = CheckMenuItem::with_id(
             "toggle_widget",
@@ -64,14 +64,14 @@ impl TrayHandles {
             None,
         );
 
-        // Theme submenu
-        let mi_theme_jade = CheckMenuItem::with_id("theme_jade", "玄金琉璃（默认）", true, st.theme == "jade", None);
-        let mi_theme_ink = CheckMenuItem::with_id("theme_ink", "宣纸水墨", true, st.theme == "ink", None);
-        let mi_theme_aurora = CheckMenuItem::with_id("theme_aurora", "极光星枢", true, st.theme == "aurora", None);
+        // Three Worlds submenu (v0.4.0)
+        let mi_world_cyber = CheckMenuItem::with_id("world_cyber", "◈ 赛博医枢 · Cyber（默认）", true, st.theme == "cyber", None);
+        let mi_world_bronze = CheckMenuItem::with_id("world_bronze", "鼎 鎏金铜人 · 国宝展陈", true, st.theme == "bronze", None);
+        let mi_world_quantum = CheckMenuItem::with_id("world_quantum", "✦ 灵枢星脉 · 粒子星体", true, st.theme == "quantum", None);
         let theme_sub = Submenu::with_items(
-            "主题切换",
+            "展示世界切换",
             true,
-            &[&mi_theme_jade, &mi_theme_ink, &mi_theme_aurora],
+            &[&mi_world_cyber, &mi_world_bronze, &mi_world_quantum],
         )
         .map_err(|e| format!("menu err: {e}"))?;
 
@@ -154,7 +154,7 @@ impl TrayHandles {
         .map_err(|e| format!("append menu err: {e}"))?;
 
         let tray = TrayIconBuilder::new()
-            .with_tooltip("子午流注·全息经络仪 v0.3.0 (Ctrl+Alt+Z)")
+            .with_tooltip("子午流注·全息经络仪 v0.4.0 (Ctrl+Alt+Z)")
             .with_icon(icon)
             .with_menu(Box::new(menu))
             .build()
@@ -164,9 +164,9 @@ impl TrayHandles {
             _tray: tray,
             mi_toggle_widget,
             mi_toggle_wallpaper,
-            mi_theme_jade,
-            mi_theme_ink,
-            mi_theme_aurora,
+            mi_world_cyber,
+            mi_world_bronze,
+            mi_world_quantum,
             mi_perf_high,
             mi_perf_balanced,
             mi_perf_eco,
@@ -187,9 +187,9 @@ impl TrayHandles {
     pub fn sync(&self, st: &Settings) {
         self.mi_toggle_widget.set_checked(st.mode == "widget");
         self.mi_toggle_wallpaper.set_checked(st.wallpaper_enabled);
-        self.mi_theme_jade.set_checked(st.theme == "jade");
-        self.mi_theme_ink.set_checked(st.theme == "ink");
-        self.mi_theme_aurora.set_checked(st.theme == "aurora");
+        self.mi_world_cyber.set_checked(st.theme == "cyber");
+        self.mi_world_bronze.set_checked(st.theme == "bronze");
+        self.mi_world_quantum.set_checked(st.theme == "quantum");
         self.mi_perf_high.set_checked(st.perf_mode == "high");
         self.mi_perf_balanced.set_checked(st.perf_mode == "balanced");
         self.mi_perf_eco.set_checked(st.perf_mode == "eco");

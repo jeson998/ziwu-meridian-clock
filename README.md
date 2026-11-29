@@ -4,11 +4,11 @@
 
 # 子午流注·全息经络仪
 
-**Rust 超轻桌面应用 / 悬浮摆件 / 动态壁纸三合一 · 东方琉璃三主题 · 67 核心穴位 3D 微距交互**
+**Rust 超轻桌面应用 / 悬浮摆件 / 动态壁纸三合一 · 三界全息展示世界（赛博医枢 / 鎏金铜人 / 灵枢星脉） · 67 核心穴位 3D 微距交互**
 
-*一具温润琉璃全息人体，十二经络依北京时间子午流注轮番点亮，可旋转把玩、可推镜探穴、可静驻桌面。*
+*一具随三界空间重塑的全息人体，十二经络依北京时间子午流注轮番点亮，可旋转把玩、可推镜探穴、可静驻桌面。*
 
-[![Release](https://img.shields.io/github/v/release/jeson998/ziwu-meridian-clock?style=flat-square&color=e8c373)](https://github.com/jeson998/ziwu-meridian-clock/releases/latest)
+[![Release](https://img.shields.io/github/v/release/jeson998/ziwu-meridian-clock?style=flat-square&color=00e8ff)](https://github.com/jeson998/ziwu-meridian-clock/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-52bfa8?style=flat-square)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078d4?style=flat-square&logo=windows)](#-下载安装)
 [![Rust](https://img.shields.io/badge/Rust-Native%20Host-dea584?style=flat-square&logo=rust)](src-tauri/Cargo.toml)
@@ -21,26 +21,33 @@
 
 ---
 
-## 📸 实机渲染预览（v0.3.0）
+## 📸 实机渲染预览（v0.4.0「三界全息·重塑新生」）
 
-| 戌时心包经 · 脏腑生发与胸走手导引 | 辰时胃经 · 微丝净空与锋矢游龙 |
+| ◈ 模式一：赛博医枢 · 3D 浑天仪与激光断层扫描 | ◈ 赛博医枢 · 听宫缩放归中与后背完整断层壳 |
 |:--:|:--:|
-| <img src="docs/images/v030_beat1_origin_pc.png" alt="心包经脏腑生发"/> | <img src="docs/images/v030_flow_stomach_jade.png" alt="胃经锋矢游龙"/> |
-| **申时膀胱经 · 158° 背斜侧智能视角** | **宣纸水墨 · 第四拍止穴交经接气桥** |
-| <img src="docs/images/v030_back_bladder_yaw.png" alt="膀胱经背斜侧视角"/> | <img src="docs/images/v030_handoff_ink.png" alt="宣纸水墨交经接气"/> |
-| **足三里（ST36）微距特写 · 皮下玉脉与微流羽矢** | **极光星枢 · 桌面悬浮摆件（Widget）** |
-| <img src="docs/images/v030_acupoint_macro.png" alt="穴位微距特写"/> | <img src="docs/images/v020_widget_aurora.png" width="320" alt="极光星枢摆件"/> |
+| <img src="docs/images/v040_world1_cyber_front.png" alt="赛博医枢正面"/> | <img src="docs/images/v040_world1_cyber_back_si19_recentered.png" alt="赛博医枢背面缩放归中"/> |
+| **鼎 模式二：鎏金铜人 · 实体 PBR 雕塑与竖排朱砂印** | **鼎 鎏金铜人 · 申时膀胱经背面雕塑肌理与四路赤金** |
+| <img src="docs/images/v040_world2_bronze_front.png" alt="鎏金铜人正面"/> | <img src="docs/images/v040_world2_bronze_back_bl.png" alt="鎏金铜人膀胱经背面"/> |
+| **✦ 模式三：灵枢星脉 · 去外壳 13,380 星尘共振与无界画幅** | **🔎 足三里（ST36）微距特写 · 等高断层与穴位详卡** |
+| <img src="docs/images/v040_world3_quantum_immersive.png" alt="灵枢星脉无界画幅"/> | <img src="docs/images/v040_macro_acupoint.png" alt="足三里微距特写"/> |
 
-## ✨ v0.3.0「气血周天·循经导引」核心升级
+## ✨ v0.4.0「三界全息·重塑新生」核心升级
+
+- 🌌 **三大独立视觉世界（空间架构 × 人体材质 × UI 界面全面重构，绝非换色！）**：
+  - **◈ 赛博医枢（`cyber`，默认）**：3D 透视倾斜浑天仪轨道 + 12 枚三维投影全息地支信标 + 全息雷达透视网格地台 + `CyberScanShell` 不漏底暗曜内核与抗锯齿等高断层线 + 6 秒周期 3D 激光扫描光环 + 四角斜切科幻战术 HUD；
+  - **鼎 鎏金铜人（`bronze`，国宝展陈）**：故宫暖黑天鹅绒聚光暗房 + 双层实体乌金古铜八卦/二十四山日晷圆坛 + 100% 不透明实体 PBR 雕塑与“外刻经络·熔金入脉”（零 X-Ray 透视穿墙）+ 左侧朱砂印竖排宋刻书法题跋 + 底部横向十二地支鎏金琴键长尺；
+  - **✦ 灵枢星脉（`quantum`，粒子星体）**：彻底隐藏多边形皮肤壳，13,380 颗生物星尘点云生命体随当令气血波头产生**实时气血引力波共振** + 90% 无界沉浸艺术画廊布局（右侧详卡默认收起，底部悬浮毛玻璃胶囊坞）。
+- 🎯 **根治两大底层体验硬伤**：
+  - **缩放自动归中（Macro-to-Panorama Self-Recentering）**：点击头部/四肢穴位特写后，鼠标滚轮拉远自动平滑插值归位至人体正中央 `(0, 0, 0)` 并自动清除靶环与气泡；新增全模式醒目 `⌖ 归位` 按钮（支持快捷键 `R` / `Home` / `Esc` 与双击画布）与按各世界真实 HUD 遮挡动态校准的视觉水平中心；
+  - **零透明黑洞穿帮**：彻底移除静态深度预写与呼吸位移冲突，体壳/经脉/穴位共享同一 GLSL 位移，正面背面 360° 扎实无破洞。
+
+## ✨ v0.3.0「气血周天·循经导引」纯 GPU 经脉引擎（完整保留并强化）
 
 - 🐉 **100% 纯 GPU「锋矢游龙」顺向流注引擎（零 CPU 粒子循环）**：
-  - **全经解剖流向校准 + 连续全局弧长拼接**：自动核验 12 经 50 条分段严格符合《灵枢·经脉》生理流向（100% 顺向零倒流），主干与分支（膀胱经双排背线、胃经颌面分流、胆经环跳分支）无缝映射到统一 `aGlobalU ∈ [0, 1]`；
-  - **皮下可变径玉脉 + 视角无关微流羽矢（`› › ›`）**：胸腹大腿主干温厚（`r≈0.016`）向指趾颜面渐细如毫芒（`r≈0.006`），管壁与辉光鞘持续滑行顺向微羽矢，静态截图亦能 0.2 秒看清流向；
-  - **8.0 秒四拍中医叙事仪轨**：`① 脏腑气海生发渡气` → `② 循经流注锋矢贯通` → `③ 气归止穴共振` → `④ 止穴交经接气桥`（连向下一时辰起穴），舞台底部实时浮现四拍导引胶囊。
-- ✨ **「气至穴明」多米诺逐穴点亮 + 起/要/止三大地标轻签**：锋芒滑过精确相位 `aHitU` 触发水波涟漪光环与星核点亮；全景态自动投影 `起 · <起穴>`、`★ <要穴>`、`止 · <止穴>` 防重叠轻签（纯 `translate3d` 零重排，支持开关隐藏与点击推镜）。
-- 🧭 **「微丝净空模式」默认启用 + 十二经智能最佳观赏朝向 + 全程 60 FPS**：
-  - 默认压暗其余 11 经为 `7.5%` 极细暗丝，顶栏支持 **微丝 / 独显 / 全览** 三态切换与 **↻ 重播导引**（快捷键 `R`）；
-  - 切换时辰自动阻尼旋至该经专属 `optimalYaw`（如申时膀胱经自动旋至 `158°` 背斜侧），默认「智能定角 + ±5° 轻柔呼吸微摆」（可一键切换 360° 环绕），高帧/均衡档全程保持 **60 FPS** 丝滑帧率（隐藏/最小化/遮挡依旧 **0 FPS** 零功耗挂起）。
+  - **全经解剖流向校准 + 连续全局弧长拼接**：自动核验 12 经 50 条分段严格符合《灵枢·经脉》生理流向（100% 顺向零倒流），主干与分支无缝映射到统一 `aGlobalU ∈ [0, 1]`；
+  - **皮下可变径玉脉 + 视角无关微流羽矢（`› › ›`）**：胸腹大腿主干温厚（`r≈0.016`）向指趾颜面渐细如毫芒（`r≈0.006`），静态截图亦能 0.2 秒看清流向；
+  - **8.0 秒四拍中医叙事仪轨**：`① 脏腑气海生发渡气` → `② 循经流注锋矢贯通` → `③ 气归止穴共振` → `④ 止穴交经接气桥`（连向下一时辰起穴）。
+- ✨ **「气至穴明」多米诺逐穴点亮 + 起/要/止三大地标轻签 + 智能最佳观赏朝向 + 全程 60 FPS**。
 
 ## ✨ Rust 原生宿主与桌面形态（v0.2.0+）
 
@@ -69,9 +76,9 @@
 
 ## 📥 下载安装
 
-1. 前往 [**Releases**](https://github.com/jeson998/ziwu-meridian-clock/releases/latest) 下载 `ZiwuMeridianClock-v0.3.0-win-x64.zip`（约 2.45 MB）。
+1. 前往 [**Releases**](https://github.com/jeson998/ziwu-meridian-clock/releases/latest) 下载 `ZiwuMeridianClock-v0.4.0-win-x64.zip`（约 2.5 MB）。
 2. **完整解压**到一个固定文件夹（`ZiwuMeridianClock.exe` 与 `web\` 必须在同一目录），双击运行。
-3. 默认打开独立可交互主窗，按 `Ctrl+Alt+Z` 可随时呼出/隐藏，右键右下角太极托盘图标可切换摆件/壁纸/主题/性能模式与开机自启。
+3. 默认打开独立可交互主窗（默认「◈ 赛博医枢」世界，底部一键切换「鼎 鎏金铜人 / ✦ 灵枢星脉」），按 `Ctrl+Alt+Z` 可随时呼出/隐藏，`R / Home / Esc` 或双击画布一键归位全身正中央。
 
 | 项目 | 要求 |
 |---|---|
@@ -99,23 +106,23 @@
 
 ## 🦎 Lively Wallpaper 支持
 
-下载 `ZiwuMeridianClock-v0.3.0-web.zip` 直接拖入 [Lively Wallpaper](https://www.rocksdanister.com/lively/)。内置 `web/LivelyProperties.json` 与 `livelyPropertyListener()`，可在 Lively 的「自定义壁纸」面板中实时切换主题、性能档位与旋转速度。
+下载 `ZiwuMeridianClock-v0.4.0-web.zip` 直接拖入 [Lively Wallpaper](https://www.rocksdanister.com/lively/)。内置 `web/LivelyProperties.json` 与 `livelyPropertyListener()`，可在 Lively 的「自定义壁纸」面板中实时切换三大展示世界、性能档位与旋转速度。
 
 ## 🛠 从源码构建
 
 ```powershell
 # Windows（需 Rust stable MSVC 工具链 + VS Build Tools）
 .\scripts\build.ps1
-# 输出 dist/ZiwuMeridianClock-v0.3.0-win-x64.zip、-web.zip、SHA256SUMS.txt
+# 输出 dist/ZiwuMeridianClock-v0.4.0-win-x64.zip、-web.zip、SHA256SUMS.txt
 ```
 
 ```bash
 # 仅在浏览器静态预览前端（原生 ES Modules，零构建器）
 cd web && python -m http.server 8765
-# 浏览器打开 http://127.0.0.1:8765/index.html?mode=app&theme=jade
+# 浏览器打开 http://127.0.0.1:8765/index.html?mode=app&world=cyber
 ```
 
-页面 URL 参数：`mode=app|widget|wallpaper` · `theme=jade|ink|aurora` · `bg=hairline|solo|all` · `labels=1|0` · `cycle=0..1` · `perf=high|balanced|eco` · `focus=ST36` · `t=HH:MM:SS` · `rot=角度` · `spin=秒/圈` · `safe=1`。
+页面 URL 参数：`mode=app|widget|wallpaper` · `world=cyber|bronze|quantum` · `bg=hairline|solo|all` · `labels=1|0` · `cycle=0..1` · `perf=high|balanced|eco` · `focus=ST36` · `t=HH:MM:SS` · `rot=角度` · `spin=秒/圈` · `safe=1`。
 
 ## 📁 项目结构
 

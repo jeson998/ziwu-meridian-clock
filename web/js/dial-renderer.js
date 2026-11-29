@@ -610,9 +610,11 @@ export class DialRenderer {
     });
   }
 
-  setOpacity(opacity) {
-    this.svg.style.opacity = String(opacity);
+  setOpacity(opacity, showSvg = true, showBeam = true) {
+    this.svg.style.opacity = showSvg ? String(opacity) : "0";
+    this.svg.style.pointerEvents = showSvg && opacity > 0.2 ? "" : "none";
     this.scene.visible = opacity > 0.08;
+    if (this.beam) this.beam.visible = showBeam;
   }
 
   update(timeInfo, hf, sf, tsec, displayIdx, realIdx) {
