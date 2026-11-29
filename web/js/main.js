@@ -424,36 +424,42 @@ async function bootstrap() {
       const rightOpen = ui.isRightPanelVisible();
 
       if (currentWorld.id === "quantum") {
-        // World 3: Default 90% borderless pure center (W * 0.50); smoothly shifts only if user opens drawer
+        // World 3: Default 90% borderless pure center (W * 0.50); top clearance for switcher + minimal clock
         const rightW = rightOpen ? 364 : 0;
         L.panelLeft = W - rightW;
-        const topSafe = 86;
-        const botSafe = 74;
-        const availH = Math.max(300, H - topSafe - botSafe);
+        const topSafe = 122;
+        const botSafe = 82;
+        L.topSafe = topSafe;
+        L.botSafe = botSafe;
+        const availH = Math.max(290, H - topSafe - botSafe);
         const availW = Math.max(320, W - rightW);
-        L.Rr = Math.max(145, Math.min(availH / 2.26, availW / 2.30));
+        L.Rr = Math.max(140, Math.min(availH / 2.24, availW / 2.30));
         L.cx = availW * 0.50;
         L.cy = topSafe + availH * 0.50;
         L.f = L.Rr / DIAL_DESIGN_RADIUS;
       } else if (currentWorld.id === "bronze") {
-        // World 2: Left vertical calligraphy (~110px) + optional right museum scroll + sleek 2-tier bottom ruler
+        // World 2: Left vertical calligraphy (~110px) + top world switcher + optional right scroll + raised 2-tier ruler
         const leftSafe = 104;
         const rightW = rightOpen ? 356 : 16;
         L.panelLeft = W - rightW;
-        const topSafe = 32;
-        const botSafe = 104;
+        const topSafe = 64;
+        const botSafe = 112;
+        L.topSafe = topSafe;
+        L.botSafe = botSafe;
         const availH = Math.max(290, H - topSafe - botSafe);
         const availW = Math.max(300, W - rightW - leftSafe);
-        L.Rr = Math.max(134, Math.min(availH / 2.28, availW / 2.30));
+        L.Rr = Math.max(134, Math.min(availH / 2.26, availW / 2.30));
         L.cx = leftSafe + availW * 0.50;
-        L.cy = topSafe + availH * 0.472;
+        L.cy = topSafe + availH * 0.482;
         L.f = L.Rr / DIAL_DESIGN_RADIUS;
       } else {
-        // World 1 (Cyber): Compact top-left chrono pod + optional right tactical wing (~354px) + bottom console
+        // World 1 (Cyber): Top-left chrono pod + top-center world switcher + right tactical wing + raised bottom console
         const rightW = rightOpen ? 354 : 16;
         L.panelLeft = W - rightW;
-        const topSafe = 28;
-        const botSafe = 98;
+        const topSafe = 64;
+        const botSafe = 104;
+        L.topSafe = topSafe;
+        L.botSafe = botSafe;
         const availH = Math.max(290, H - topSafe - botSafe);
         const availW = Math.max(300, W - rightW - 24);
         L.Rr = Math.max(140, Math.min(availH / 2.18, availW / 2.24));

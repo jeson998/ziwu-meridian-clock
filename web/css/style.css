@@ -421,7 +421,7 @@ body.mode-app[data-world="cyber"] #cyber-beacons { display: block; }
 /* ===================== WORLD 3 (QUANTUM): Minimal Top Clock & Floating Glass Dock ===================== */
 #quantum-header {
   position: absolute;
-  top: 16px;
+  top: 60px;
   left: var(--stage-cx, 50vw);
   transform: translateX(-50%);
   z-index: 18;
@@ -432,7 +432,7 @@ body.mode-app[data-world="cyber"] #cyber-beacons { display: block; }
   text-align: center;
 }
 .qh-time {
-  font-size: 46px;
+  font-size: 42px;
   font-weight: 100;
   letter-spacing: 3px;
   line-height: 1;
@@ -670,10 +670,111 @@ body[data-world="bronze"] .lm-tag {
 .acu-tag-name { fill: var(--accent-bright); font-size: 14.5px; font-weight: 600; letter-spacing: 1px; }
 .acu-tag-sub { fill: var(--ink-dim); font-size: 11px; letter-spacing: 0.4px; }
 
+/* ===================== Fixed Top-Center Three-World Switcher ===================== */
+#world-top-switcher {
+  position: absolute;
+  top: 14px;
+  left: var(--stage-cx, 50vw);
+  transform: translateX(-50%);
+  z-index: 40;
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--glass-strong);
+  border: 1px solid var(--border);
+  backdrop-filter: blur(20px) saturate(135%);
+  -webkit-backdrop-filter: blur(20px) saturate(135%);
+  box-shadow: var(--shadow), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  white-space: nowrap;
+}
+.world-tab {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--ink-dim);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.6px;
+  min-block-size: 28px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+}
+.world-tab:hover {
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.08);
+}
+.world-tab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* World 1 (Cyber): Chamfered cyan/gold tactical switcher */
+body[data-world="cyber"] #world-top-switcher {
+  border-radius: 2px;
+  clip-path: polygon(10px 0, 100% 0, calc(100% - 10px) 100%, 0 100%);
+  padding: 3px 12px;
+  background: rgba(5, 16, 28, 0.88);
+  border-color: rgba(0, 232, 255, 0.36);
+}
+body[data-world="cyber"] .world-tab {
+  border-radius: 2px;
+}
+body[data-world="cyber"] .world-tab.active,
+body[data-world="cyber"] .world-tab[aria-pressed="true"] {
+  color: #e4fcff;
+  background: linear-gradient(90deg, rgba(0, 232, 255, 0.24), rgba(255, 214, 107, 0.16));
+  box-shadow: inset 0 0 0 1px rgba(0, 232, 255, 0.62), 0 0 14px rgba(0, 232, 255, 0.26);
+}
+
+/* World 2 (Bronze): Forbidden City black-gold museum lacquer bar */
+body[data-world="bronze"] #world-top-switcher {
+  border-radius: 4px;
+  padding: 3px 5px;
+  background: rgba(14, 10, 7, 0.92);
+  border: 1px solid rgba(218, 174, 88, 0.46);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.62), inset 0 0 0 1px rgba(255, 225, 160, 0.08);
+}
+body[data-world="bronze"] .world-tab {
+  border-radius: 3px;
+  color: #bda884;
+}
+body[data-world="bronze"] .world-tab:hover {
+  color: #f8de9d;
+  background: rgba(218, 174, 88, 0.10);
+}
+body[data-world="bronze"] .world-tab.active,
+body[data-world="bronze"] .world-tab[aria-pressed="true"] {
+  color: #fff4d2;
+  background: linear-gradient(180deg, rgba(94, 64, 18, 0.94), rgba(38, 24, 8, 0.98));
+  box-shadow: 0 0 14px rgba(235, 182, 72, 0.32), inset 0 2px 0 #d43c2c, inset 0 0 0 1px rgba(243, 196, 96, 0.56);
+}
+
+/* World 3 (Quantum): Celestial frosted-glass capsule */
+body[data-world="quantum"] #world-top-switcher {
+  border-radius: 999px;
+  padding: 3px 4px;
+  background: rgba(9, 13, 32, 0.68);
+  border: 1px solid rgba(112, 234, 240, 0.30);
+  box-shadow: 0 14px 38px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+}
+body[data-world="quantum"] .world-tab.active,
+body[data-world="quantum"] .world-tab[aria-pressed="true"] {
+  color: #ffffff;
+  background: linear-gradient(90deg, rgba(78, 245, 230, 0.26), rgba(154, 128, 255, 0.26));
+  box-shadow: 0 0 14px rgba(78, 245, 230, 0.34), inset 0 0 0 1px rgba(78, 245, 230, 0.52);
+}
+
 /* ===================== Unified Controls, World Switcher & Quick Search ===================== */
 #stage-footer {
   position: absolute;
-  bottom: 12px;
+  bottom: 18px;
   left: var(--stage-cx, 50vw);
   transform: translateX(-50%);
   z-index: 22;
@@ -712,7 +813,7 @@ body[data-world="bronze"] #beat-bar {
   display: none !important;
 }
 body[data-world="bronze"] #stage-footer {
-  bottom: 10px;
+  bottom: 18px;
   gap: 4px;
 }
 body[data-world="quantum"] #world-console,
@@ -858,7 +959,7 @@ body[data-world="bronze"] #beat-bar { border-radius: 3px; }
 
 #preview-banner {
   position: absolute;
-  top: 14px;
+  top: 56px;
   left: var(--stage-cx, 50vw);
   transform: translateX(-50%);
   z-index: 26;
@@ -898,7 +999,7 @@ body[data-world="quantum"] #preview-banner {
 /* Floating Quick Search Modal */
 #search-modal {
   position: absolute;
-  top: 76px;
+  top: 94px;
   left: var(--stage-cx, 50vw);
   transform: translateX(-50%);
   width: 340px;
@@ -1292,6 +1393,7 @@ body[data-world="cyber"] #legend button { border-radius: 2px; }
 #widget-bar, #widget-capsule { display: none; }
 body.mode-widget #panel,
 body.mode-widget #panel-toggle,
+body.mode-widget #world-top-switcher,
 body.mode-widget #stage-footer,
 body.mode-widget #landmarks,
 body.mode-widget #landmark-lines,
@@ -1373,6 +1475,7 @@ body.mode-widget #widget-capsule {
 
 /* ===================== Wallpaper Mode ===================== */
 body.mode-wallpaper #panel-toggle,
+body.mode-wallpaper #world-top-switcher,
 body.mode-wallpaper #preview-banner,
 body.mode-wallpaper #stage-footer,
 body.mode-wallpaper #landmarks,

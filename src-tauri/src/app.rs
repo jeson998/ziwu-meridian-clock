@@ -127,13 +127,19 @@ impl AppState {
             wb = wb.with_window_icon(Some(icon));
         }
 
-        if let Some([x, y, w, h]) = self.settings.app_rect {
-            wb = wb
-                .with_position(PhysicalPosition::new(x, y))
-                .with_inner_size(PhysicalSize::new(w.max(760) as u32, h.max(560) as u32));
-        } else {
-            wb = wb.with_inner_size(LogicalSize::new(1280.0, 820.0));
+        let clamped = win32::clamp_app_rect_to_work_area(self.settings.app_rect);
+        if self.settings.app_rect.is_some() && self.settings.app_rect != Some(clamped) {
+            log::info(format!(
+                "主窗口矩形已钳制到屏幕工作区 rcWork 内: {:?} -> {:?}",
+                self.settings.app_rect, clamped
+            ));
+            self.settings.app_rect = Some(clamped);
+            self.settings.save();
         }
+        let [x, y, w, h] = clamped;
+        wb = wb
+            .with_position(PhysicalPosition::new(x, y))
+            .with_inner_size(PhysicalSize::new(w.max(760) as u32, h.max(560) as u32));
 
         let window = match wb.build(target) {
             Ok(w) => w,
@@ -142,6 +148,8 @@ impl AppState {
                 return;
             }
         };
+        // Set exact outer window rect inside rcWork so titlebar/borders never push the bottom behind the Windows taskbar
+        win32::set_window_outer_rect(window.hwnd(), clamped);
         win32::apply_dwm_appearance(window.hwnd(), true);
         let url = self.build_url("app", None);
         let proxy = self.proxy.clone();
@@ -210,8 +218,17 @@ impl AppState {
         self.hide_widget_window();
         self.ensure_app_window(target);
         if let Some(aw) = self.app_win.as_mut() {
+            let hwnd = aw.window.hwnd();
+            if !win32::is_window_minimized(hwnd) && !win32::is_window_maximized(hwnd) {
+                if let Some(rc) = win32::get_window_rect_xywh(hwnd) {
+                    let clamped = win32::clamp_app_rect_to_work_area(Some(rc));
+                    if clamped != rc {
+                        win32::set_window_outer_rect(hwnd, clamped);
+                    }
+                }
+            }
             aw.window.set_visible(true);
-            win32::force_foreground(aw.window.hwnd());
+            win32::force_foreground(hwnd);
             aw.visible = true;
             aw.web.set_paused_and_suspend(false, false);
         }
@@ -221,9 +238,10 @@ impl AppState {
 
     fn hide_app_window(&mut self) {
         if let Some(aw) = self.app_win.as_mut() {
-            if let Some(rc) = win32::get_window_rect_xywh(aw.window.hwnd()) {
-                if !win32::is_window_minimized(aw.window.hwnd()) {
-                    self.settings.app_rect = Some(rc);
+            let hwnd = aw.window.hwnd();
+            if let Some(rc) = win32::get_window_rect_xywh(hwnd) {
+                if !win32::is_window_minimized(hwnd) && !win32::is_window_maximized(hwnd) {
+                    self.settings.app_rect = Some(win32::clamp_app_rect_to_work_area(Some(rc)));
                     self.settings.save();
                 }
             }
@@ -691,9 +709,10 @@ impl AppState {
             "exit" => {
                 log::info("收到退出指令，正在清理并退出");
                 if let Some(aw) = &self.app_win {
-                    if let Some(rc) = win32::get_window_rect_xywh(aw.window.hwnd()) {
-                        if !win32::is_window_minimized(aw.window.hwnd()) {
-                            self.settings.app_rect = Some(rc);
+                    let hwnd = aw.window.hwnd();
+                    if let Some(rc) = win32::get_window_rect_xywh(hwnd) {
+                        if !win32::is_window_minimized(hwnd) && !win32::is_window_maximized(hwnd) {
+                            self.settings.app_rect = Some(win32::clamp_app_rect_to_work_area(Some(rc)));
                         }
                     }
                 }
@@ -872,9 +891,10 @@ pub fn run(web_root: PathBuf) {
                 WindowEvent::Moved(_) => {
                     if state.is_app_window(window_id) {
                         if let Some(aw) = &state.app_win {
-                            if let Some(rc) = win32::get_window_rect_xywh(aw.window.hwnd()) {
-                                if !win32::is_window_minimized(aw.window.hwnd()) {
-                                    state.settings.app_rect = Some(rc);
+                            let hwnd = aw.window.hwnd();
+                            if let Some(rc) = win32::get_window_rect_xywh(hwnd) {
+                                if !win32::is_window_minimized(hwnd) && !win32::is_window_maximized(hwnd) {
+                                    state.settings.app_rect = Some(win32::clamp_app_rect_to_work_area(Some(rc)));
                                 }
                             }
                         }

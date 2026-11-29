@@ -15,6 +15,13 @@
   <div id="landmarks" aria-label="起止与当令要穴地标"></div>
   <svg id="callout" viewBox="0 0 1000 1000"></svg>
 
+  <!-- ==================== Fixed Top-Center Three-World Switcher (Always visible in App mode) ==================== -->
+  <nav id="world-top-switcher" role="group" aria-label="三大展示世界切换">
+    <button type="button" class="world-tab active" data-world-btn="cyber" aria-pressed="true" title="模式一：赛博医枢 · 3D 浑天仪与激光断层扫描">◈ 赛博医枢</button>
+    <button type="button" class="world-tab" data-world-btn="bronze" aria-pressed="false" title="模式二：鎏金铜人 · 故宫黑金实体铜人雕塑">鼎 鎏金铜人</button>
+    <button type="button" class="world-tab" data-world-btn="quantum" aria-pressed="false" title="模式三：灵枢星脉 · 去外壳星尘生命体与 90% 无界画幅">✦ 灵枢星脉</button>
+  </nav>
+
   <!-- ==================== WORLD 1 (CYBER): Top-Left Tactical Chrono Pod ==================== -->
   <section id="cyber-chrono" class="world-only world-cyber" aria-label="赛博医枢战术时钟舱">
     <div class="cc-head">
@@ -101,16 +108,8 @@
     <!-- WORLD 2 (BRONZE): Horizontal 12-Branch Gilded Plaque Ruler -->
     <nav id="bronze-ruler" class="world-only world-bronze" aria-label="十二地支鎏金琴键长尺"></nav>
 
-    <!-- WORLD 1 & 2 (CYBER / BRONZE): Unified Bottom World Console -->
-    <div id="world-console" role="toolbar" focusgroup="toolbar wrap" aria-label="三界展示与视图控制台" aria-controls="gl">
-      <div class="pill-group world-switcher" role="group" aria-label="三大展示世界切换">
-        <button type="button" class="pill-btn active" data-world-btn="cyber" aria-pressed="true" title="模式一：赛博医枢 · 3D 浑天仪与激光断层扫描">◈ 赛博医枢</button>
-        <button type="button" class="pill-btn" data-world-btn="bronze" aria-pressed="false" title="模式二：鎏金铜人 · 故宫黑金实体铜人雕塑">鼎 鎏金铜人</button>
-        <button type="button" class="pill-btn" data-world-btn="quantum" aria-pressed="false" title="模式三：灵枢星脉 · 去外壳星尘生命体与 90% 无界画幅">✦ 灵枢星脉</button>
-      </div>
-
-      <span class="tb-sep" role="separator" aria-orientation="vertical"></span>
-
+    <!-- WORLD 1 & 2 (CYBER / BRONZE): Unified Bottom View Console -->
+    <div id="world-console" role="toolbar" focusgroup="toolbar wrap" aria-label="三界视图与图层控制台" aria-controls="gl">
       <button type="button" id="btn-reset" class="icon-btn home-btn" title="一键平滑归位全身正中央（快捷键 R / Home / Esc 或双击画布）">⌖ 归位</button>
       <button type="button" id="btn-replay" class="icon-btn" title="从脏腑生发重播 8 秒循经导引">↻ 导引</button>
 
@@ -130,14 +129,6 @@
 
     <!-- WORLD 3 (QUANTUM): Floating Glass Capsule Dock (90% Borderless Gallery) -->
     <div id="quantum-dock" class="world-only world-quantum" aria-label="灵枢星脉悬浮胶囊坞">
-      <div class="pill-group world-switcher" role="group" aria-label="三大展示世界切换">
-        <button type="button" class="pill-btn" data-world-btn="cyber" aria-pressed="false" title="赛博医枢">◈ 赛博</button>
-        <button type="button" class="pill-btn" data-world-btn="bronze" aria-pressed="false" title="鎏金铜人">鼎 铜人</button>
-        <button type="button" class="pill-btn active" data-world-btn="quantum" aria-pressed="true" title="灵枢星脉">✦ 星脉</button>
-      </div>
-
-      <span class="qd-sep"></span>
-
       <div id="quantum-dots" class="quantum-dots" aria-label="十二地支流光微点拨盘"></div>
 
       <span class="qd-sep"></span>

@@ -141,6 +141,11 @@ pub fn is_window_minimized(hwnd_raw: isize) -> bool {
     unsafe { IsIconic(hwnd).as_bool() }
 }
 
+pub fn is_window_maximized(hwnd_raw: isize) -> bool {
+    let hwnd = HWND(hwnd_raw as *mut c_void);
+    unsafe { IsZoomed(hwnd).as_bool() }
+}
+
 pub fn is_window_visible(hwnd_raw: isize) -> bool {
     let hwnd = HWND(hwnd_raw as *mut c_void);
     unsafe { IsWindowVisible(hwnd).as_bool() }
@@ -159,6 +164,79 @@ pub fn get_window_rect_xywh(hwnd_raw: isize) -> Option<[i32; 4]> {
         }
     }
     None
+}
+
+/// Resolve the monitor's usable work area (`rcWork`, excluding Windows taskbar) and DPI scale.
+pub fn monitor_work_area_for_point(pt_opt: Option<POINT>) -> (RECT, f64) {
+    unsafe {
+        if let Some(pt) = pt_opt {
+            let hmon = MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST);
+            if !hmon.is_invalid() {
+                let mut mi = MONITORINFO::default();
+                mi.cbSize = size_of::<MONITORINFO>() as u32;
+                if GetMonitorInfoW(hmon, &mut mi as *mut MONITORINFO).as_bool() {
+                    let scale = scale_for_rect(mi.rcMonitor);
+                    return (mi.rcWork, scale);
+                }
+            }
+        }
+    }
+    let mons = enum_monitors(false);
+    let primary = &mons[0];
+    (primary.work_area, primary.scale)
+}
+
+/// Clamp a saved `[x, y, w, h]` outer window rect strictly inside the nearest monitor's
+/// `rcWork` (never extending beneath the Windows taskbar!), or compute a centered default
+/// window (`min(1480 * scale, work_w * 0.88)` × `min(900 * scale, work_h * 0.88)`) when unset.
+pub fn clamp_app_rect_to_work_area(saved: Option<[i32; 4]>) -> [i32; 4] {
+    if let Some([x, y, w, h]) = saved {
+        let center = POINT {
+            x: x.saturating_add(w / 2),
+            y: y.saturating_add(h / 2),
+        };
+        let (work, _) = monitor_work_area_for_point(Some(center));
+        let work_w = (work.right - work.left).max(640);
+        let work_h = (work.bottom - work.top).max(480);
+        let min_w = 760.min(work_w);
+        let min_h = 560.min(work_h);
+        let cw = w.clamp(min_w, work_w);
+        let ch = h.clamp(min_h, work_h);
+        let cx = x.clamp(work.left, work.right - cw);
+        let cy = y.clamp(work.top, work.bottom - ch);
+        [cx, cy, cw, ch]
+    } else {
+        let (work, scale) = monitor_work_area_for_point(None);
+        let work_w = (work.right - work.left).max(640);
+        let work_h = (work.bottom - work.top).max(480);
+        let min_w = 760.min(work_w);
+        let min_h = 560.min(work_h);
+        let target_w = ((1480.0 * scale).round() as i32).min(((work_w as f64) * 0.88).round() as i32);
+        let target_h = ((900.0 * scale).round() as i32).min(((work_h as f64) * 0.88).round() as i32);
+        let cw = target_w.clamp(min_w, work_w);
+        let ch = target_h.clamp(min_h, work_h);
+        let cx = work.left + (work_w - cw) / 2;
+        let cy = work.top + (work_h - ch) / 2;
+        [cx, cy, cw, ch]
+    }
+}
+
+/// Apply an exact outer window `[x, y, w, h]` via `SetWindowPos` (includes titlebar & borders),
+/// guaranteeing the bottom edge never extends underneath the Windows taskbar.
+pub fn set_window_outer_rect(hwnd_raw: isize, rect: [i32; 4]) {
+    let hwnd = HWND(hwnd_raw as *mut c_void);
+    let [x, y, w, h] = rect;
+    unsafe {
+        let _ = SetWindowPos(
+            hwnd,
+            None,
+            x,
+            y,
+            w,
+            h,
+            SWP_NOZORDER | SWP_NOACTIVATE,
+        );
+    }
 }
 
 // ---------------- Monitors & DPI ----------------
