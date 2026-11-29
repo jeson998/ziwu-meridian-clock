@@ -1,9 +1,9 @@
 {
-  "theme": {
+  "world": {
     "type": "dropdown",
     "value": 0,
-    "text": "主题风格 / Theme",
-    "items": ["玄金琉璃 (Jade)", "宣纸水墨 (Ink)", "极光星枢 (Aurora)"]
+    "text": "展示世界 / World",
+    "items": ["赛博医枢 (Cyber)", "鎏金铜人 (Bronze)", "灵枢星脉 (Quantum)"]
   },
   "perf": {
     "type": "dropdown",

@@ -6,7 +6,7 @@ import { ShaderPass } from "../lib/jsm/postprocessing/ShaderPass.js";
 import { OutputPass } from "../lib/jsm/postprocessing/OutputPass.js";
 import { FXAAShader } from "../lib/jsm/shaders/FXAAShader.js";
 
-import { getTheme, THEME_ORDER } from "./themes.js";
+import { getWorld, WORLD_ORDER, resolveWorldId } from "./themes.js";
 import { NebulaBaker } from "./nebula-baker.js";
 import { BodyRenderer } from "./body-renderer.js";
 import { DialRenderer, DIAL_DESIGN_RADIUS } from "./dial-renderer.js";
@@ -19,20 +19,20 @@ import { getBeatState } from "./meridian-topology.js";
 async function bootstrap() {
   const q = new URLSearchParams(location.search);
 
-  // Deterministic preview/test overrides (?t=08:15:00&d=2026-11-28&ft=6&cycle=0.45)
   let fixedTime = null;
   if (q.get("t")) {
     const [h, m, s] = q.get("t").split(":").map(Number);
     fixedTime = { h: h || 0, m: m || 0, s: s || 0 };
   }
-  const fixedDate = q.get("d") || "2026-11-28";
+  const fixedDate = q.get("d") || "2026-11-29";
   const fixedAnimT = q.get("ft") !== null ? Number(q.get("ft")) : null;
   let explicitCycleU = q.get("cycle") !== null ? Number(q.get("cycle")) : null;
   if (q.get("preview")) document.body.classList.add("pv");
   if (q.get("debug") === "1") document.body.classList.add("show-debug");
 
   const SAFE = !!q.get("safe");
-  const initialThemeId = q.get("theme") || "jade";
+  // Support ?world=cyber|bronze|quantum (primary) and legacy ?theme= fallback
+  const initialWorldId = resolveWorldId(q.get("world") || q.get("theme") || "cyber");
   const initialModeParam = q.get("mode");
   const initialBgMode = q.get("bg") || "hairline";
   const initialLabels = q.get("labels") !== "0";
@@ -41,7 +41,6 @@ async function bootstrap() {
   const forceAutoSpinParam = q.get("autospin") === "1";
   const fixedRotDeg = q.get("rot") !== null ? Number(q.get("rot")) : null;
 
-  // v0.3.0 Silky 60 FPS GPU-driven motion for high & balanced; eco runs at 30 FPS; hidden = 0 FPS
   const PERF_TABLE = {
     high: { dpr: 1.5, pq: 1.0, activeFps: 60, idleFps: 60, msaa: 4 },
     balanced: { dpr: 1.25, pq: 0.75, activeFps: 60, idleFps: 60, msaa: 0 },
@@ -71,7 +70,7 @@ async function bootstrap() {
     return "app";
   };
   let currentMode = resolveEffectiveMode();
-  let currentTheme = getTheme(initialThemeId);
+  let currentWorld = getWorld(initialWorldId);
 
   // ===================== WebGL Renderer =====================
   const canvas = document.getElementById("gl");
@@ -89,17 +88,16 @@ async function bootstrap() {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(32, window.innerWidth / Math.max(1, window.innerHeight), 0.5, 400);
 
-  const nebula = new NebulaBaker(renderer, window.innerWidth, window.innerHeight, currentTheme);
+  const nebula = new NebulaBaker(renderer, window.innerWidth, window.innerHeight, currentWorld);
   scene.add(nebula.mesh);
 
-  const bodyRenderer = new BodyRenderer(scene, ziwuData, acupointMap, currentTheme, {
+  const bodyRenderer = new BodyRenderer(scene, ziwuData, acupointMap, currentWorld, {
     safeMode: SAFE,
     dpr,
   });
   await bodyRenderer.init();
   bodyRenderer.setBackgroundMode(initialBgMode);
 
-  // Determine initial shichen to set optimal meridian viewing angle immediately
   function getBeijingNow() {
     if (fixedTime) {
       const d = new Date(fixedDate + "T00:00:00");
@@ -129,7 +127,22 @@ async function bootstrap() {
   const initKey = ziwuData.order[initRealIdx];
   const initOptimalYaw = bodyRenderer.getOptimalYawDeg(initKey);
 
-  // App mode defaults to Smart Meridian Yaw + ±5° gentle breathing sway (360° spin available via toggle!)
+  let manualShichenIdx = null;
+  let lastRealIdx = initRealIdx;
+  let paused = false;
+  let rafId = 0;
+  let hasInitializedMeridian = false;
+
+  const calloutSvg = document.getElementById("callout");
+  const picker = new AcupointPicker(bodyRenderer, camera, calloutSvg, ziwuData);
+
+  const landmarkEl = document.getElementById("landmarks");
+  const landmarkLinesSvg = document.getElementById("landmark-lines");
+  const landmarks = new LandmarkOverlay(bodyRenderer, camera, landmarkEl, landmarkLinesSvg, (code) => {
+    focusAcupointByCode(code, false);
+  });
+  landmarks.setEnabled(initialLabels);
+
   const camCtrl = new CameraController(camera, bodyRenderer.body, {
     fov: 32,
     elevDeg: 7,
@@ -138,16 +151,17 @@ async function bootstrap() {
     initialYawDeg: initOptimalYaw,
     fixedRotDeg,
     onInteract: () => wakeRenderLoop(),
+    onExitMacro: () => {
+      // Auto-clear selected acupoint reticle, callout box, and quantum drawer when wheel zooms back to panorama!
+      if (picker.selectedAnchor) {
+        picker.setSelected(null);
+        ui.showAcupointDetail(null);
+      }
+    },
   });
 
-  let manualShichenIdx = null;
-  let lastRealIdx = initRealIdx;
-  let paused = false;
-  let rafId = 0;
-  let hasInitializedMeridian = false;
-
   const dialSvg = document.getElementById("dial");
-  const dialRenderer = new DialRenderer(dialSvg, ziwuData, currentTheme, {
+  const dialRenderer = new DialRenderer(dialSvg, ziwuData, currentWorld, {
     dpr,
     particleScale: perf.pq,
     interactive: currentMode !== "wallpaper",
@@ -160,16 +174,6 @@ async function bootstrap() {
       forceFrameOnce();
     },
   });
-
-  const calloutSvg = document.getElementById("callout");
-  const picker = new AcupointPicker(bodyRenderer, camera, calloutSvg, ziwuData);
-
-  const landmarkEl = document.getElementById("landmarks");
-  const landmarkLinesSvg = document.getElementById("landmark-lines");
-  const landmarks = new LandmarkOverlay(bodyRenderer, camera, landmarkEl, landmarkLinesSvg, (code) => {
-    focusAcupointByCode(code, false);
-  });
-  landmarks.setEnabled(initialLabels);
 
   // Post-processing
   const msaaSamples = SAFE ? 0 : perf.msaa;
@@ -209,9 +213,9 @@ async function bootstrap() {
 
   const bloomPass = new UnrealBloomPass(
     new THREE.Vector2(window.innerWidth, window.innerHeight),
-    currentTheme.bloomStrength,
-    currentTheme.bloomRadius,
-    currentTheme.bloomThreshold
+    currentWorld.bloomStrength,
+    currentWorld.bloomRadius,
+    currentWorld.bloomThreshold
   );
   bloomPass.enabled = !SAFE;
   composer.addPass(bloomPass);
@@ -223,22 +227,23 @@ async function bootstrap() {
       tDiffuse: { value: null },
       uT: { value: 0 },
       uRes: { value: new THREE.Vector2(window.innerWidth, window.innerHeight) },
-      uVig: { value: currentTheme.vignetteStrength },
-      uGrain: { value: currentTheme.grainAmount },
+      uVig: { value: currentWorld.vignetteStrength },
+      uGrain: { value: currentWorld.grainAmount },
+      uStageCxNorm: { value: 0.44 },
     },
     vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
     fragmentShader: `
       precision highp float;
       uniform sampler2D tDiffuse;
-      uniform float uT, uVig, uGrain;
+      uniform float uT, uVig, uGrain, uStageCxNorm;
       uniform vec2 uRes;
       varying vec2 vUv;
       float h(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
       void main() {
         vec3 c = texture2D(tDiffuse, vUv).rgb;
-        vec2 d = vUv - vec2(0.46, 0.5);
+        vec2 d = vUv - vec2(uStageCxNorm, 0.5);
         d.x *= uRes.x / max(1.0, uRes.y);
-        float v = smoothstep(1.30, 0.32, length(d));
+        float v = smoothstep(1.32, 0.34, length(d));
         c *= mix(1.0 - uVig, 1.0, v);
         c += (h(vUv * uRes + fract(uT * 7.3) * 100.0) - 0.5) * uGrain;
         gl_FragColor = vec4(c, 1.0);
@@ -254,7 +259,7 @@ async function bootstrap() {
 
   // ===================== UI Controller & Interactions =====================
   const ui = new UIController(ziwuData, acupoints, {
-    onSetTheme: (id, notifyHost) => applyTheme(id, notifyHost),
+    onSetWorld: (id, notifyHost) => applyWorld(id, notifyHost),
     onSetBgMode: (mode) => {
       bodyRenderer.setBackgroundMode(mode);
       ui.setBgModeUI(bodyRenderer.bgMode);
@@ -297,6 +302,7 @@ async function bootstrap() {
       picker.setSelected(null);
       ui.showAcupointDetail(null);
       camCtrl.resetView(false);
+      wakeRenderLoop();
       forceFrameOnce();
     },
     onFocusAcupoint: (code, instant = false) => focusAcupointByCode(code, instant),
@@ -304,6 +310,10 @@ async function bootstrap() {
       explicitMode = mode;
       applyLayout();
       wakeRenderLoop();
+    },
+    onLayoutChange: () => {
+      applyLayout();
+      forceFrameOnce();
     },
   });
 
@@ -325,20 +335,21 @@ async function bootstrap() {
     return true;
   }
 
-  function applyTheme(id, notifyHost = false) {
-    const th = getTheme(id);
-    currentTheme = th;
-    ui.setThemeUI(th.id);
-    nebula.applyTheme(th);
-    bodyRenderer.applyTheme(th);
-    dialRenderer.applyTheme(th);
-    bloomPass.strength = th.bloomStrength;
-    bloomPass.radius = th.bloomRadius;
-    bloomPass.threshold = th.bloomThreshold;
-    grainPass.uniforms.uVig.value = th.vignetteStrength;
-    grainPass.uniforms.uGrain.value = th.grainAmount;
+  function applyWorld(id, notifyHost = false) {
+    const w = getWorld(id);
+    currentWorld = w;
+    ui.setWorldUI(w.id);
+    nebula.applyTheme(w);
+    bodyRenderer.applyWorld(w);
+    dialRenderer.applyTheme(w);
+    bloomPass.strength = w.bloomStrength;
+    bloomPass.radius = w.bloomRadius;
+    bloomPass.threshold = w.bloomThreshold;
+    grainPass.uniforms.uVig.value = w.vignetteStrength;
+    grainPass.uniforms.uGrain.value = w.grainAmount;
+    applyLayout();
     if (notifyHost) {
-      ui.postHostIpc({ cmd: "set_theme", theme: th.id });
+      ui.postHostIpc({ cmd: "set_world", world: w.id, theme: w.id });
     }
     wakeRenderLoop();
     forceFrameOnce();
@@ -352,8 +363,17 @@ async function bootstrap() {
     }
   });
 
-  // ===================== Responsive 3-Mode Layout =====================
-  const L = { W: window.innerWidth, H: window.innerHeight, cx: 0, cy: 0, Rr: 300, f: 0.7, panelLeft: window.innerWidth, isWidget: false };
+  // ===================== World-Calibrated Responsive Stage Layout =====================
+  const L = {
+    W: window.innerWidth,
+    H: window.innerHeight,
+    cx: window.innerWidth * 0.5,
+    cy: window.innerHeight * 0.5,
+    Rr: 300,
+    f: 0.7,
+    panelLeft: window.innerWidth,
+    isWidget: false,
+  };
 
   function applyLayout() {
     const W = window.innerWidth;
@@ -383,41 +403,76 @@ async function bootstrap() {
       const left = IN.l;
       const Wu = Math.max(300, right - left);
       const ph = panelEl.offsetHeight || 860;
-      const pw = 356;
+      const pw = 344;
       const ps = Math.max(0.55, Math.min((Hu - 36) / ph, (Wu * 0.24) / pw, 2.2));
       panelEl.style.transform = `scale(${ps})`;
       panelEl.style.right = IN.r + 20 * ps + "px";
       panelEl.style.top = top + Math.max(12, (Hu - ph * ps) / 2) + "px";
       L.panelLeft = right - 20 * ps - pw * ps;
 
-      const x0 = left + Wu * 0.30;
+      const x0 = left + Wu * 0.28;
       const x1 = L.panelLeft - 18 * ps;
-      const ext = 1 + 86 / DIAL_DESIGN_RADIUS;
+      const ext = 1 + 84 / DIAL_DESIGN_RADIUS;
       const extW = 1 + 72 / DIAL_DESIGN_RADIUS;
       L.Rr = Math.max(120, Math.min(Hu / 2 / ext, (x1 - x0) / 2 / extW));
       L.cx = (x0 + x1) / 2;
       L.cy = top + Hu / 2;
       L.f = L.Rr / DIAL_DESIGN_RADIUS;
     } else {
-      panelEl.style.right = "20px";
-      panelEl.style.top = "20px";
-      const hasRightPanel = W > 960;
-      const panelW = hasRightPanel ? 376 : 0;
-      L.panelLeft = W - panelW;
+      panelEl.style.right = "18px";
+      panelEl.style.top = "16px";
+      const rightOpen = ui.isRightPanelVisible();
 
-      const topSafe = 66;
-      const botSafe = 68;
-      const availH = Math.max(280, H - topSafe - botSafe);
-      const availW = Math.max(300, W - panelW - 24);
-      const ext = 1 + 78 / DIAL_DESIGN_RADIUS;
-      const extW = 1 + 74 / DIAL_DESIGN_RADIUS;
-      L.Rr = Math.max(135, Math.min(availH / 2 / ext, availW / 2 / extW));
-      L.cx = 12 + availW * 0.50;
-      L.cy = topSafe + availH * 0.50;
-      L.f = L.Rr / DIAL_DESIGN_RADIUS;
+      if (currentWorld.id === "quantum") {
+        // World 3: Default 90% borderless pure center (W * 0.50); top clearance for switcher + minimal clock
+        const rightW = rightOpen ? 364 : 0;
+        L.panelLeft = W - rightW;
+        const topSafe = 122;
+        const botSafe = 82;
+        L.topSafe = topSafe;
+        L.botSafe = botSafe;
+        const availH = Math.max(290, H - topSafe - botSafe);
+        const availW = Math.max(320, W - rightW);
+        L.Rr = Math.max(140, Math.min(availH / 2.24, availW / 2.30));
+        L.cx = availW * 0.50;
+        L.cy = topSafe + availH * 0.50;
+        L.f = L.Rr / DIAL_DESIGN_RADIUS;
+      } else if (currentWorld.id === "bronze") {
+        // World 2: Left vertical calligraphy (~110px) + top world switcher + optional right scroll + raised 2-tier ruler
+        const leftSafe = 104;
+        const rightW = rightOpen ? 356 : 16;
+        L.panelLeft = W - rightW;
+        const topSafe = 64;
+        const botSafe = 112;
+        L.topSafe = topSafe;
+        L.botSafe = botSafe;
+        const availH = Math.max(290, H - topSafe - botSafe);
+        const availW = Math.max(300, W - rightW - leftSafe);
+        L.Rr = Math.max(134, Math.min(availH / 2.26, availW / 2.30));
+        L.cx = leftSafe + availW * 0.50;
+        L.cy = topSafe + availH * 0.482;
+        L.f = L.Rr / DIAL_DESIGN_RADIUS;
+      } else {
+        // World 1 (Cyber): Top-left chrono pod + top-center world switcher + right tactical wing + raised bottom console
+        const rightW = rightOpen ? 354 : 16;
+        L.panelLeft = W - rightW;
+        const topSafe = 64;
+        const botSafe = 104;
+        L.topSafe = topSafe;
+        L.botSafe = botSafe;
+        const availH = Math.max(290, H - topSafe - botSafe);
+        const availW = Math.max(300, W - rightW - 24);
+        L.Rr = Math.max(140, Math.min(availH / 2.18, availW / 2.24));
+        L.cx = 12 + availW * 0.50;
+        L.cy = topSafe + availH * 0.495;
+        L.f = L.Rr / DIAL_DESIGN_RADIUS;
+      }
     }
 
+    const cxNorm = L.cx / Math.max(1, W);
     document.documentElement.style.setProperty("--stage-cx", `${L.cx.toFixed(1)}px`);
+    nebula.setStageCenterNorm(cxNorm);
+    grainPass.uniforms.uStageCxNorm.value = cxNorm;
 
     renderer.setSize(W, H, false);
     composer.setSize(W, H);
@@ -427,7 +482,8 @@ async function bootstrap() {
 
     camCtrl.fitLayout(W, H, L.cx, L.cy, L.Rr);
     dialRenderer.interactive = currentMode !== "wallpaper";
-    dialRenderer.rebuildSVG(L);
+    const ringScale = currentWorld.id === "quantum" && currentMode === "app" ? 0.93 : 1.0;
+    dialRenderer.rebuildSVG(L, ringScale);
     bodyRenderer.updateScale(dpr, L.f);
   }
 
@@ -458,18 +514,35 @@ async function bootstrap() {
     }
 
     ui.updateMeridianCard(displayIdx, manualShichenIdx !== null);
-    ui.updateClock1Hz(T, hf, realIdx, smoothFps);
+    ui.updateClock1Hz(T, hf, realIdx, smoothFps, displayIdx, manualShichenIdx !== null);
 
     camCtrl.update(dt, nowMs);
 
-    const dialAlpha = THREE.MathUtils.clamp((camCtrl.zoom - 0.42) / 0.36, 0.0, 1.0);
-    dialRenderer.setOpacity(dialAlpha);
-    if (dialAlpha > 0.05) {
+    // 2D flat dial visibility per world:
+    // - Cyber & Bronze App Mode: 100% hidden (Cyber has 3D tilted gimbal astrolabe; Bronze has museum darkroom + gilded ruler!)
+    // - Quantum App Mode: GPU cosmic particle ring visible softly around star-body, heavy 2D SVG hidden for 90% clean gallery!
+    // - Widget Mode: compact 2D dial preserved cleanly
+    const zoomDialFade = THREE.MathUtils.clamp((camCtrl.zoom - 0.44) / 0.34, 0.0, 1.0);
+    let dialGpuAlpha = 0.0;
+    let showDialSvg = false;
+    if (currentMode === "widget") {
+      dialGpuAlpha = zoomDialFade;
+      showDialSvg = true;
+    } else if (currentWorld.id === "quantum") {
+      dialGpuAlpha = zoomDialFade * 0.92;
+      showDialSvg = false;
+    } else {
+      dialGpuAlpha = 0.0;
+      showDialSvg = false;
+    }
+
+    dialRenderer.setOpacity(dialGpuAlpha, showDialSvg, currentMode === "widget");
+    if (dialGpuAlpha > 0.05) {
       dialRenderer.update(T, hf, sf, tsec, displayIdx, realIdx);
     }
 
     nebula.update(tsec, Math.sin(camCtrl.yaw) * 0.4, camCtrl.pitch * 0.5);
-    bodyRenderer.update(tsec, camera, camCtrl.currentDist, explicitCycleU);
+    bodyRenderer.update(tsec, camera, camCtrl.currentDist, explicitCycleU, hf);
     grainPass.uniforms.uT.value = tsec;
 
     if (q.get("nopost")) {
@@ -481,11 +554,16 @@ async function bootstrap() {
     const cycleU = bodyRenderer.currentCycleU;
     ui.updateBeatBar(activeKey, cycleU);
     picker.updateOverlay(L.W, L.H, L.panelLeft);
-    landmarks.update(
-      L,
-      cycleU,
-      currentMode !== "app" || camCtrl.isMacroFocused || !!picker.selectedAnchor
-    );
+
+    const macroSuppress = currentMode !== "app" || camCtrl.isMacroFocused || !!picker.selectedAnchor || camCtrl.zoom < 0.65;
+    landmarks.update(L, cycleU, macroSuppress);
+
+    if (currentWorld.id === "cyber") {
+      const projected = bodyRenderer.getCyberBeaconsProjected(camera, L.W, L.H);
+      ui.updateCyberBeacons(projected, displayIdx, macroSuppress, landmarks.getLastRects(), L);
+    } else {
+      ui.updateCyberBeacons([], displayIdx, true, [], L);
+    }
   }
 
   function targetFpsNow(nowMs) {
@@ -535,7 +613,7 @@ async function bootstrap() {
     renderFrame(performance.now(), fixedAnimT !== null ? fixedAnimT : null);
   }
 
-  // ===================== Host Messages (Rust wry & legacy WebView2) =====================
+  // ===================== Host Messages (Rust wry & Lively Wallpaper) =====================
   function handleHostMessage(m) {
     if (!m) return;
     if (typeof m === "string") {
@@ -553,8 +631,9 @@ async function bootstrap() {
       case "fps":
         if (m.v > 0) hostFpsCap = Math.min(60, Number(m.v));
         break;
+      case "world":
       case "theme":
-        if (m.v) applyTheme(m.v, false);
+        if (m.v) applyWorld(m.v, false);
         break;
       case "perf":
         if (m.v && PERF_TABLE[m.v]) {
@@ -579,7 +658,9 @@ async function bootstrap() {
         break;
       case "state":
         ui.syncHostState(m);
-        if (m.theme && m.theme !== currentTheme.id) applyTheme(m.theme, false);
+        if ((m.world || m.theme) && resolveWorldId(m.world || m.theme) !== currentWorld.id) {
+          applyWorld(m.world || m.theme, false);
+        }
         if (typeof m.spin === "number") {
           camCtrl.setSpinPeriod(m.spin, false);
           ui.setSpinState(camCtrl.autoSpin);
@@ -596,9 +677,9 @@ async function bootstrap() {
   } catch (_) {}
 
   window.livelyPropertyListener = (name, val) => {
-    if (name === "theme") {
-      const id = THEME_ORDER[Number(val)] || "jade";
-      applyTheme(id, false);
+    if (name === "world" || name === "theme") {
+      const id = WORLD_ORDER[Number(val)] || "cyber";
+      applyWorld(id, false);
     } else if (name === "perf") {
       const keys = ["high", "balanced", "eco"];
       const k = keys[Number(val)] || "balanced";
@@ -610,11 +691,8 @@ async function bootstrap() {
   };
 
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden) {
-      stopRenderLoop();
-    } else {
-      wakeRenderLoop();
-    }
+    if (document.hidden) stopRenderLoop();
+    else wakeRenderLoop();
   });
 
   window.addEventListener("resize", () => {
@@ -622,7 +700,7 @@ async function bootstrap() {
     forceFrameOnce();
   });
 
-  ui.setThemeUI(currentTheme.id);
+  ui.setWorldUI(currentWorld.id);
   ui.setBgModeUI(bodyRenderer.bgMode);
   ui.setLabelsState(landmarks.enabled);
   ui.setSpinState(camCtrl.autoSpin);
@@ -632,14 +710,25 @@ async function bootstrap() {
     focusAcupointByCode(q.get("focus").toUpperCase(), true);
   }
 
-  // Expose v0.3.0 diagnostic & verification hook
+  // Expose v0.4.0 diagnostic, regression & verification hook
   window.__ziwu = {
-    version: "0.3.0",
-    setTheme: (id) => applyTheme(id, false),
+    version: "0.4.0",
+    setWorld: (id) => applyWorld(id, false),
+    setTheme: (id) => applyWorld(id, false),
     setMode: (mode) => { explicitMode = mode; applyLayout(); forceFrameOnce(); },
     setBgMode: (mode) => { bodyRenderer.setBackgroundMode(mode); ui.setBgModeUI(bodyRenderer.bgMode); forceFrameOnce(); },
     setLabelsVisible: (v) => { landmarks.setEnabled(!!v); ui.setLabelsState(!!v); forceFrameOnce(); },
+    setDrawerOpen: (v) => { ui.setDrawerOpen(!!v, true); forceFrameOnce(); },
     setCycle: (u) => { explicitCycleU = u === null ? null : Number(u); forceFrameOnce(); },
+    setYawDeg: (deg) => { camCtrl.setYawDeg(deg, true); forceFrameOnce(); },
+    stepFrames: (count = 20, dtSec = 0.05) => {
+      let now = performance.now();
+      for (let i = 0; i < count; i++) {
+        now += dtSec * 1000;
+        camCtrl.update(dtSec, now);
+      }
+      forceFrameOnce();
+    },
     replay: () => {
       explicitCycleU = null;
       picker.setSelected(null);
@@ -666,21 +755,25 @@ async function bootstrap() {
       camCtrl.resetView(instant);
       forceFrameOnce();
     },
+    getCameraState: () => camCtrl.getState(),
     getFlowAudit: () => bodyRenderer.getFlowAudit(),
     getBeatState: () => getBeatState(bodyRenderer.activeKey, bodyRenderer.currentCycleU, ziwuData.meridians),
     getYawDeg: () => Math.round(THREE.MathUtils.radToDeg(camCtrl.yaw) * 10) / 10,
     getLandmarkRects: () => landmarks.getLastRects(),
     getStats: () => ({
-      version: "0.3.0",
-      theme: currentTheme.id,
+      version: "0.4.0",
+      world: currentWorld.id,
+      theme: currentWorld.id,
       mode: currentMode,
       bgMode: bodyRenderer.bgMode,
       orbitMode: camCtrl.orbitMode,
       yawDeg: Math.round(THREE.MathUtils.radToDeg(camCtrl.yaw) * 10) / 10,
+      camera: camCtrl.getState(),
       targetFps: perf.idleFps,
       activeMeridian: bodyRenderer.activeKey,
       cycleU: Number(bodyRenderer.currentCycleU.toFixed(4)),
       selectedAcupoint: bodyRenderer.selectedAcupointCode,
+      drawerOpen: ui.isRightPanelVisible(),
       acupointCount: acupoints.length,
       geometries: renderer.info.memory.geometries,
       textures: renderer.info.memory.textures,

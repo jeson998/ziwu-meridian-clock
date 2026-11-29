@@ -1,7 +1,13 @@
 import * as THREE from "three";
 
 const TAU = Math.PI * 2;
+const ORIGIN_ZERO = new THREE.Vector3(0, 0, 0);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+function smoothstep(edge0, edge1, x) {
+  const t = clamp((x - edge0) / (edge1 - edge0), 0, 1);
+  return t * t * (3 - 2 * t);
+}
 
 function easeOutCubic(t) {
   const u = 1 - clamp(t, 0, 1);
@@ -16,11 +22,11 @@ function shortestAngleDelta(from, to) {
 }
 
 /**
- * v0.3.0 Smart Meridian Yaw & Cinematic 3D Camera Controller:
- * - Smart Meridian Viewing Angle (optimalYaw per meridian, e.g. 158° rear-3/4 for Bladder BL)
- * - Default App Mode: Smart Fixed Angle + ±5° gentle breathing sway (never hides meridian behind back!)
- * - Optional 360° Continuous Orbit Spin toggle (preserved for toolbar & wallpaper mode)
- * - Smooth cubic-damped acupoint macro focus & panorama reset to current meridian's optimalYaw
+ * v0.4.0 Smart Meridian Yaw & Self-Recentering Cinematic 3D Camera Controller:
+ * - Fixes macro-zoom drift: wheel zoom-out smoothly interpolates desiredLookTarget back to (0, 0, 0)
+ *   across zoom ∈ [0.24, 0.72], and automatically exits macro focus + notifies main.js at zoom >= 0.72!
+ * - Double-click canvas & resetView() cleanly recenter full body and fire onExitMacro().
+ * - Dynamically aligns horizontal viewport center to each world's exact unobstructed stage center.
  */
 export class CameraController {
   constructor(camera, bodyGroup, opts = {}) {
@@ -46,6 +52,7 @@ export class CameraController {
     this.targetZoom = 1.0;
     this.lookTarget = new THREE.Vector3(0, 0, 0);
     this.desiredLookTarget = new THREE.Vector3(0, 0, 0);
+    this.macroFocusTarget = null;
 
     // Base layout distance computed by fitLayout()
     this.baseDist = 60;
@@ -66,9 +73,11 @@ export class CameraController {
     this.autoSpin = this.orbitMode === "spin";
     this.isMacroFocused = false;
     this.lastInteractMs = performance.now();
+    this.lastWheelMs = 0;
 
     this.tween = null;
     this._onInteract = opts.onInteract || (() => {});
+    this.onExitMacro = opts.onExitMacro || null;
   }
 
   notifyInteraction() {
@@ -80,6 +89,7 @@ export class CameraController {
     if (this.dragging || this.tween) return true;
     if (Math.abs(this.yawVel) > 0.002 || Math.abs(this.pitchVel) > 0.002) return true;
     if (Math.abs(this.targetZoom - this.zoom) > 0.002) return true;
+    if (this.targetZoom > 1.001) return true;
     if (this.lookTarget.distanceToSquared(this.desiredLookTarget) > 1e-4) return true;
     return nowMs - this.lastInteractMs < 2000;
   }
@@ -124,6 +134,19 @@ export class CameraController {
     return this.autoSpin;
   }
 
+  setYawDeg(deg, instant = true) {
+    const rad = THREE.MathUtils.degToRad(deg);
+    this.yaw = rad;
+    this.anchorYaw = rad;
+    this.swayTime = 0;
+    this.yawVel = 0;
+    if (instant) {
+      this.tween = null;
+      this._applyCameraTransform();
+    }
+    this.notifyInteraction();
+  }
+
   /**
    * Smoothly turns the 3D body to the optimal viewing orientation for the active meridian.
    * Respects fixedRotDeg, macro close-up, and continuous 360° spin unless force=true (e.g. Replay).
@@ -141,12 +164,20 @@ export class CameraController {
     if (instant) {
       this.tween = null;
       this.yaw = target;
+      if (force) {
+        this.isMacroFocused = false;
+        this.macroFocusTarget = null;
+        this.zoom = 1.0;
+        this.targetZoom = 1.0;
+        this.lookTarget.set(0, 0, 0);
+        this.desiredLookTarget.set(0, 0, 0);
+      }
       this._applyCameraTransform();
       return;
     }
 
     const delta = shortestAngleDelta(this.yaw, target);
-    if (Math.abs(delta) < 0.01 && Math.abs(this.zoom - 1.0) < 0.01) return;
+    if (Math.abs(delta) < 0.01 && Math.abs(this.zoom - 1.0) < 0.01 && !force) return;
 
     this.tween = {
       startMs: performance.now(),
@@ -162,6 +193,7 @@ export class CameraController {
     };
     if (force) {
       this.isMacroFocused = false;
+      this.macroFocusTarget = null;
       this.targetZoom = 1.0;
       this.desiredLookTarget.set(0, 0, 0);
     }
@@ -197,13 +229,14 @@ export class CameraController {
       clamp(worldY - (isArm ? 0.28 : 0.05), -8.2, 8.2),
       wz
     );
-    const toZoom = 0.18;
+    const toZoom = 0.20;
     const toPitch = THREE.MathUtils.degToRad(clamp(worldY * 0.35 + 3.0, -5, 12));
 
     this.orbitMode = "smart";
     this.autoSpin = false;
     this.fixedRotDeg = null;
     this.isMacroFocused = true;
+    this.macroFocusTarget = toLook.clone();
     this.yawVel = 0;
     this.pitchVel = 0;
 
@@ -239,7 +272,9 @@ export class CameraController {
   }
 
   resetView(instant = false) {
+    const wasMacro = this.isMacroFocused;
     this.isMacroFocused = false;
+    this.macroFocusTarget = null;
     const toYaw = this.fixedRotDeg !== null ? THREE.MathUtils.degToRad(this.fixedRotDeg) : this.meridianYaw;
     const toPitch = THREE.MathUtils.degToRad(this.baseElevDeg);
     const toZoom = 1.0;
@@ -259,6 +294,7 @@ export class CameraController {
       this.lookTarget.copy(toLook);
       this.desiredLookTarget.copy(toLook);
       this._applyCameraTransform();
+      if (wasMacro) this.onExitMacro?.();
       return;
     }
 
@@ -276,6 +312,39 @@ export class CameraController {
     };
     this.targetZoom = toZoom;
     this.desiredLookTarget.copy(toLook);
+    if (wasMacro) this.onExitMacro?.();
+    this.notifyInteraction();
+  }
+
+  /**
+   * Handles wheel zoom with smooth macro-to-panorama recentering.
+   * Exposed as a method so both DOM wheel events and automated tests share identical logic.
+   */
+  applyWheelDelta(deltaY) {
+    this.tween = null;
+    this.lastWheelMs = performance.now();
+    const factor = Math.exp(deltaY * 0.0011);
+    // Lock panorama zoom-out ceiling to 1.05 (elastic rebound settles to 1.00 golden framing!)
+    this.targetZoom = clamp(this.targetZoom * factor, 0.18, 1.05);
+
+    if (this.isMacroFocused && this.macroFocusTarget) {
+      if (this.targetZoom > 0.24) {
+        const t = smoothstep(0.24, 0.72, this.targetZoom);
+        this.desiredLookTarget.lerpVectors(this.macroFocusTarget, ORIGIN_ZERO, t);
+      } else {
+        this.desiredLookTarget.copy(this.macroFocusTarget);
+      }
+
+      if (this.targetZoom >= 0.72) {
+        this.isMacroFocused = false;
+        this.macroFocusTarget = null;
+        this.desiredLookTarget.set(0, 0, 0);
+        this.onExitMacro?.();
+      }
+    } else if (this.targetZoom >= 0.72 && this.desiredLookTarget.lengthSq() > 1e-6) {
+      this.desiredLookTarget.set(0, 0, 0);
+    }
+
     this.notifyInteraction();
   }
 
@@ -333,15 +402,13 @@ export class CameraController {
 
     const onWheel = (e) => {
       e.preventDefault();
-      this.tween = null;
-      const factor = Math.exp(e.deltaY * 0.0011);
-      this.targetZoom = clamp(this.targetZoom * factor, 0.24, 1.38);
-      this.notifyInteraction();
+      this.applyWheelDelta(e.deltaY);
     };
 
     const onDblClick = (e) => {
       if (e.target === canvas) {
         this.resetView(false);
+        this.onExitMacro?.();
       }
     };
 
@@ -350,6 +417,28 @@ export class CameraController {
     window.addEventListener("pointerup", onUp);
     canvas.addEventListener("wheel", onWheel, { passive: false });
     canvas.addEventListener("dblclick", onDblClick);
+  }
+
+  getState() {
+    return {
+      zoom: Number(this.zoom.toFixed(4)),
+      targetZoom: Number(this.targetZoom.toFixed(4)),
+      lookTarget: [
+        Number(this.lookTarget.x.toFixed(4)),
+        Number(this.lookTarget.y.toFixed(4)),
+        Number(this.lookTarget.z.toFixed(4)),
+      ],
+      desiredLookTarget: [
+        Number(this.desiredLookTarget.x.toFixed(4)),
+        Number(this.desiredLookTarget.y.toFixed(4)),
+        Number(this.desiredLookTarget.z.toFixed(4)),
+      ],
+      lookTargetLength: Number(this.lookTarget.length().toFixed(4)),
+      isMacroFocused: this.isMacroFocused,
+      yawDeg: Number(THREE.MathUtils.radToDeg(this.yaw).toFixed(1)),
+      stageCenterX: Number(this.cx.toFixed(1)),
+      stageCenterY: Number(this.cy.toFixed(1)),
+    };
   }
 
   update(dt, nowMs = performance.now()) {
@@ -392,6 +481,12 @@ export class CameraController {
           const target = this.anchorYaw + sway;
           this.yaw += shortestAngleDelta(this.yaw, target) * (1 - Math.exp(-3.2 * safeDt));
         }
+      }
+
+      // Elastic rebound: if user wheeled slightly past 1.00 (up to 1.05), gently settle back to 1.00 golden framing
+      if (!this.dragging && this.targetZoom > 1.0 && nowMs - this.lastWheelMs > 160) {
+        this.targetZoom += (1.0 - this.targetZoom) * (1 - Math.exp(-8.5 * safeDt));
+        if (Math.abs(this.targetZoom - 1.0) < 0.002) this.targetZoom = 1.0;
       }
 
       const lerpAlpha = 1 - Math.exp(-10 * safeDt);

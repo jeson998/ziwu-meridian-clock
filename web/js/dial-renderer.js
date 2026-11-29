@@ -387,7 +387,7 @@ export class DialRenderer {
     );
 
     if (this._lastLayout) {
-      this.rebuildSVG(this._lastLayout);
+      this.rebuildSVG(this._lastLayout, this._lastRingScale || 1.0);
     }
   }
 
@@ -399,9 +399,11 @@ export class DialRenderer {
     return e;
   }
 
-  rebuildSVG(layout) {
+  rebuildSVG(layout, ringScale = 1.0) {
     this._lastLayout = layout;
-    const { W, H, cx, cy, Rr, f, isWidget } = layout;
+    this._lastRingScale = ringScale;
+    const { W, H, cx, cy, Rr, f: baseF, isWidget } = layout;
+    const f = baseF * ringScale;
     const rd = DIAL_DESIGN_RADIUS;
     const th = this.theme;
 
@@ -610,9 +612,11 @@ export class DialRenderer {
     });
   }
 
-  setOpacity(opacity) {
-    this.svg.style.opacity = String(opacity);
+  setOpacity(opacity, showSvg = true, showBeam = true) {
+    this.svg.style.opacity = showSvg ? String(opacity) : "0";
+    this.svg.style.pointerEvents = showSvg && opacity > 0.2 ? "" : "none";
     this.scene.visible = opacity > 0.08;
+    if (this.beam) this.beam.visible = showBeam;
   }
 
   update(timeInfo, hf, sf, tsec, displayIdx, realIdx) {

@@ -173,9 +173,9 @@ export class LandmarkOverlay {
         ? 1.0
         : (cycleU - BEATS.ORIGIN_END) / (BEATS.FLOW_END - BEATS.ORIGIN_END);
 
-    // Safe inner stage boundaries (keeps tags away from topbar, footer, right panel, and dial orbs)
-    const minY = 82;
-    const maxY = Math.max(minY + 120, H - 104);
+    // Safe inner stage boundaries (keeps tags away from top world switcher, preview banner, footer, right panel, and dial orbs)
+    const minY = Math.max(94, layout.topSafe || 94);
+    const maxY = Math.max(minY + 120, H - Math.max(114, (layout.botSafe || 104) + 10));
     const stageLeft = Math.max(18, layout.cx - layout.Rr * 0.78);
     const stageRight = Math.min((layout.panelLeft || W) - 18, layout.cx + layout.Rr * 0.78);
     const tagH = 27;
