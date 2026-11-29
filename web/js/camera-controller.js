@@ -65,6 +65,10 @@ export class CameraController {
 
     // Interaction / macro animation state
     this.dragging = false;
+    this.pinching = false;
+    this.activePointers = new Map();
+    this.lastPinchDist = 0;
+    this._pinchUsed = false;
     this.pointerDownX = 0;
     this.pointerDownY = 0;
     this.lastX = 0;
@@ -86,7 +90,7 @@ export class CameraController {
   }
 
   isHighRefreshNeeded(nowMs = performance.now()) {
-    if (this.dragging || this.tween) return true;
+    if (this.dragging || this.pinching || this.tween) return true;
     if (Math.abs(this.yawVel) > 0.002 || Math.abs(this.pitchVel) > 0.002) return true;
     if (Math.abs(this.targetZoom - this.zoom) > 0.002) return true;
     if (this.targetZoom > 1.001) return true;
@@ -317,13 +321,14 @@ export class CameraController {
   }
 
   /**
-   * Handles wheel zoom with smooth macro-to-panorama recentering.
-   * Exposed as a method so both DOM wheel events and automated tests share identical logic.
+   * Shared zoom factor handler for both mouse wheel and 2-finger pinch zoom.
+   * Smoothly interpolates desiredLookTarget back to (0, 0, 0) across zoom ∈ [0.24, 0.72]
+   * and automatically unlocks macro focus at zoom >= 0.72.
    */
-  applyWheelDelta(deltaY) {
+  applyZoomFactor(factor) {
+    if (!Number.isFinite(factor) || factor <= 0) return;
     this.tween = null;
     this.lastWheelMs = performance.now();
-    const factor = Math.exp(deltaY * 0.0011);
     // Lock panorama zoom-out ceiling to 1.05 (elastic rebound settles to 1.00 golden framing!)
     this.targetZoom = clamp(this.targetZoom * factor, 0.18, 1.05);
 
@@ -348,23 +353,71 @@ export class CameraController {
     this.notifyInteraction();
   }
 
+  /**
+   * Handles wheel zoom with smooth macro-to-panorama recentering.
+   * Exposed as a method so both DOM wheel events and automated tests share identical logic.
+   */
+  applyWheelDelta(deltaY) {
+    const factor = Math.exp(deltaY * 0.0011);
+    this.applyZoomFactor(factor);
+  }
+
   attachDOM(canvas, onTap) {
     canvas.style.cursor = "grab";
 
+    const getPinchDistance = () => {
+      if (this.activePointers.size < 2) return 0;
+      const it = this.activePointers.values();
+      const a = it.next().value;
+      const b = it.next().value;
+      return Math.hypot(b.x - a.x, b.y - a.y);
+    };
+
     const onDown = (e) => {
-      if (e.button !== 0) return;
-      this.dragging = true;
-      this.pointerDownX = this.lastX = e.clientX;
-      this.pointerDownY = this.lastY = e.clientY;
-      this.dragTravel = 0;
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      this.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      try {
+        canvas.setPointerCapture?.(e.pointerId);
+      } catch (_) {}
       this.tween = null;
-      canvas.style.cursor = "grabbing";
-      canvas.setPointerCapture?.(e.pointerId);
+
+      if (this.activePointers.size === 1) {
+        this.dragging = true;
+        this.pinching = false;
+        this._pinchUsed = false;
+        this.pointerDownX = this.lastX = e.clientX;
+        this.pointerDownY = this.lastY = e.clientY;
+        this.dragTravel = 0;
+        canvas.style.cursor = "grabbing";
+      } else if (this.activePointers.size >= 2) {
+        // Enter 2-finger pinch zoom mode (pause single-finger orbit rotation)
+        this.dragging = false;
+        this.pinching = true;
+        this._pinchUsed = true;
+        this.yawVel = 0;
+        this.pitchVel = 0;
+        this.lastPinchDist = getPinchDistance();
+      }
+
       this.notifyInteraction();
     };
 
     const onMove = (e) => {
-      if (!this.dragging) return;
+      if (!this.activePointers.has(e.pointerId)) return;
+      this.activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+      if (this.activePointers.size >= 2) {
+        const dist = getPinchDistance();
+        if (this.lastPinchDist > 4 && dist > 4) {
+          // Spreading fingers (dist > lastPinchDist) zooms in (factor < 1); pinching together zooms out (factor > 1)
+          const ratio = clamp(this.lastPinchDist / dist, 0.72, 1.38);
+          this.applyZoomFactor(ratio);
+        }
+        this.lastPinchDist = dist;
+        return;
+      }
+
+      if (!this.dragging || this.pinching) return;
       const dx = e.clientX - this.lastX;
       const dy = e.clientY - this.lastY;
       this.lastX = e.clientX;
@@ -388,14 +441,31 @@ export class CameraController {
     };
 
     const onUp = (e) => {
-      if (!this.dragging) return;
-      this.dragging = false;
-      canvas.style.cursor = "grab";
+      if (!this.activePointers.has(e.pointerId)) return;
+      this.activePointers.delete(e.pointerId);
       try {
         canvas.releasePointerCapture?.(e.pointerId);
       } catch (_) {}
-      if (this.dragTravel < 6 && onTap) {
-        onTap(e.clientX, e.clientY);
+
+      if (this.activePointers.size < 2) {
+        this.pinching = false;
+        this.lastPinchDist = 0;
+      }
+
+      if (this.activePointers.size === 1) {
+        const remaining = this.activePointers.values().next().value;
+        this.dragging = true;
+        this.lastX = remaining.x;
+        this.lastY = remaining.y;
+        this.dragTravel = 999; // Suppress tap after a pinch gesture
+      } else if (this.activePointers.size === 0) {
+        const wasDragging = this.dragging;
+        this.dragging = false;
+        canvas.style.cursor = "grab";
+        if (wasDragging && !this._pinchUsed && e.type === "pointerup" && this.dragTravel < 6 && onTap) {
+          onTap(e.clientX, e.clientY);
+        }
+        this._pinchUsed = false;
       }
       this.notifyInteraction();
     };
@@ -415,6 +485,7 @@ export class CameraController {
     canvas.addEventListener("pointerdown", onDown);
     window.addEventListener("pointermove", onMove);
     window.addEventListener("pointerup", onUp);
+    window.addEventListener("pointercancel", onUp);
     canvas.addEventListener("wheel", onWheel, { passive: false });
     canvas.addEventListener("dblclick", onDblClick);
   }
@@ -459,7 +530,7 @@ export class CameraController {
         this.swayTime = 0;
       }
     } else {
-      if (!this.dragging) {
+      if (!this.dragging && !this.pinching) {
         const damp = Math.pow(0.06, safeDt);
         if (Math.abs(this.yawVel) > 0.0006) {
           this.yaw += this.yawVel;
@@ -483,8 +554,8 @@ export class CameraController {
         }
       }
 
-      // Elastic rebound: if user wheeled slightly past 1.00 (up to 1.05), gently settle back to 1.00 golden framing
-      if (!this.dragging && this.targetZoom > 1.0 && nowMs - this.lastWheelMs > 160) {
+      // Elastic rebound: if user wheeled/pinched slightly past 1.00 (up to 1.05), gently settle back to 1.00 golden framing
+      if (!this.dragging && !this.pinching && this.targetZoom > 1.0 && nowMs - this.lastWheelMs > 160) {
         this.targetZoom += (1.0 - this.targetZoom) * (1 - Math.exp(-8.5 * safeDt));
         if (Math.abs(this.targetZoom - 1.0) < 0.002) this.targetZoom = 1.0;
       }

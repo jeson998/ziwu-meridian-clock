@@ -6,13 +6,14 @@
 
 **An ultra-light Rust desktop app, floating widget, and 3D live wallpaper for Windows — featuring an Oriental Jade holographic human body, 3 curated themes, and 67 interactive 3D acupoints.**
 
+[![Live Web Demo](https://img.shields.io/badge/%F0%9F%8C%90%20Live%20Web%20Demo-Try%20Online-00e8ff?style=flat-square&logo=cloudflarepages&logoColor=white)](https://ziwu-meridian-clock.pages.dev)
 [![Release](https://img.shields.io/github/v/release/jeson998/ziwu-meridian-clock?style=flat-square&color=e8c373)](https://github.com/jeson998/ziwu-meridian-clock/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-52bfa8?style=flat-square)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-0078d4?style=flat-square&logo=windows)](#install)
 [![Rust](https://img.shields.io/badge/Rust-Native%20Host-dea584?style=flat-square&logo=rust)](src-tauri/Cargo.toml)
 [![three.js](https://img.shields.io/badge/three.js-r160-000000?style=flat-square&logo=threedotjs)](https://threejs.org/)
 
-[简体中文](README.md) · **English** · [v0.1 Archive (.NET 8)](https://github.com/jeson998/ziwu-meridian-clock/tree/archive/v0.1)
+[**🌐 Live Web Demo**](https://ziwu-meridian-clock.pages.dev) · [简体中文](README.md) · **English** · [v0.1 Archive (.NET 8)](https://github.com/jeson998/ziwu-meridian-clock/tree/archive/v0.1)
 
 </div>
 
@@ -52,6 +53,16 @@
   - Smooth 360° inertial drag orbit, scroll zoom, double-click reset, clickable 12-shichen dial nodes & meridian legend.
   - Pick acupoints directly on the 3D body (`<18px` front-first hit detection) or search 67 documented acupoints (`web/data/acupoints.json`) to trigger cubic-damped macro camera zoom, pulsing reticle, 3D floating leader callout, and detailed location / benefit / acupressure guide.
 - **Four Core WebGL Performance Optimizations**: Pooled 12-meridian geometry (0 GPU leaks), offscreen nebula baking (`nebula-baker.js`), adaptive dirty-FPS (60 FPS interactive → 24/15 FPS idle), and 1Hz DOM throttling.
+
+## 🌐 Live Web Demo (No Install Required)
+
+Try the full 3D holographic meridian experience directly in any modern WebGL2 browser:
+
+- **Live URL**: 👉 [**https://ziwu-meridian-clock.pages.dev**](https://ziwu-meridian-clock.pages.dev) (hosted on Cloudflare Pages)
+- **Web Edition Enhancements**:
+  - Automatically detects pure web browsers vs. the native desktop host — swapping desktop-only Widget/Wallpaper controls for **`⛶ Fullscreen`** (`requestFullscreen`) and **`⬇ Desktop App`** download links.
+  - Full mobile & tablet touch support: single-finger 360° inertial orbit, **two-finger pinch-to-zoom with smooth macro auto-recentering**, and a clean portrait responsive layout with a collapsible drawer (`☷`).
+  - Immutable 1-year edge caching via `web/_headers` for 3D meshes, fonts, and Three.js modules.
 
 ## Install
 
