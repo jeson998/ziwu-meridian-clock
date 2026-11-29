@@ -272,6 +272,7 @@ export class BodyRenderer {
     this.haloTex = makeHaloTexture();
 
     this.meridianPools = {};
+    this.allGlowMaterials = [];
     this.allAnchors = [];
     this.flowAudit = {};
     this.activeKey = null;
@@ -590,22 +591,22 @@ export class BodyRenderer {
           float nv = max(dot(N, V), 0.001);
 
           float yNorm = clamp(vL.y / 16.3, 0.0, 1.0);
-          float castGrain = (hash31(floor(vL * 42.0)) - 0.5) * 0.010;
-          vec3 baseBronze = mix(uCoreA, uCoreB, 0.30 + 0.50 * yNorm + 0.20 * vAO) + castGrain;
+          float castGrain = (hash31(floor(vL * 42.0)) - 0.5) * 0.008;
+          vec3 baseBronze = mix(uCoreA, uCoreB, 0.28 + 0.48 * yNorm + 0.24 * vAO) + castGrain;
           float ridgeBurnish = smoothstep(0.62, 0.98, vAO);
-          vec3 albedo = mix(baseBronze * 0.54, baseBronze * 1.32, ridgeBurnish);
-          float rough = mix(0.46, 0.20, ridgeBurnish);
-          vec3 F0 = vec3(0.64, 0.50, 0.28);
+          // Deep calm antique dark-patinated bronze (specular & champagne rim toned down ~35% so cinnabar-gold dominates!)
+          vec3 albedo = mix(baseBronze * 0.52, baseBronze * 1.18, ridgeBurnish);
+          float rough = mix(0.50, 0.25, ridgeBurnish);
+          vec3 F0 = vec3(0.44, 0.38, 0.26);
 
-          // Restrained warm museum gallery 3-point lighting (deep antique obsidian-bronze so 24K gold + cinnabar meridian dominates!)
           vec3 Lkey = normalize(vec3(-0.34, 0.68, 0.72));
-          vec3 Ckey = vec3(1.28, 1.06, 0.74);
+          vec3 Ckey = vec3(0.92, 0.80, 0.62);
           vec3 Lfill = normalize(vec3(0.72, 0.28, 0.56));
-          vec3 Cfill = vec3(0.46, 0.37, 0.26);
+          vec3 Cfill = vec3(0.36, 0.31, 0.25);
           vec3 Lrim = normalize(vec3(0.32, 0.64, -0.78));
-          vec3 Crim = vec3(0.96, 0.78, 0.48);
+          vec3 Crim = vec3(0.72, 0.62, 0.44);
 
-          vec3 col = albedo * vec3(0.17, 0.14, 0.11) * (0.48 + 0.52 * vAO);
+          vec3 col = albedo * vec3(0.16, 0.15, 0.13) * (0.48 + 0.52 * vAO);
 
           vec3 dirs[3];
           vec3 cols[3];
@@ -623,20 +624,20 @@ export class BodyRenderer {
             vec3 F = F0 + (1.0 - F0) * pow(1.0 - vdh, 5.0);
             float D = D_GGX(ndh, rough);
             float vis = 0.25 / max(nv * max(ndl, 0.12), 0.08);
-            vec3 specTerm = F * D * vis * 0.24 * ndl;
-            vec3 diffTerm = albedo * wrap * 0.74;
+            vec3 specTerm = F * D * vis * 0.17 * ndl;
+            vec3 diffTerm = albedo * wrap * 0.72;
             col += (diffTerm + specTerm) * cols[i] * mix(0.50, 1.0, vAO);
           }
 
           vec3 Hkey = safeN(Lkey + V);
-          float satinSheen = pow(max(dot(N, Hkey), 0.0), 16.0) * max(dot(N, Lkey), 0.0);
-          col += vec3(0.74, 0.58, 0.34) * satinSheen * 0.15 * (0.4 + 0.6 * vAO);
+          float satinSheen = pow(max(dot(N, Hkey), 0.0), 18.0) * max(dot(N, Lkey), 0.0);
+          col += vec3(0.56, 0.46, 0.30) * satinSheen * 0.09 * (0.4 + 0.6 * vAO);
 
-          float fresnel = pow(1.0 - nv, 2.7);
-          col += mix(uRimA, uRimB, ridgeBurnish) * fresnel * (0.30 + 0.20 * vAO);
+          float fresnel = pow(1.0 - nv, 2.8);
+          col += mix(uRimA, uRimB, ridgeBurnish) * fresnel * (0.20 + 0.14 * vAO);
 
           col *= mix(0.86, 1.0, smoothstep(0.0, 2.0, vL.y));
-          gl_FragColor = vec4(clamp(col, vec3(0.0), vec3(0.74)), 1.0);
+          gl_FragColor = vec4(clamp(col, vec3(0.0), vec3(0.54)), 1.0);
         }
       `,
     });
@@ -1653,10 +1654,13 @@ export class BodyRenderer {
             float cylCore = 0.50 + 0.50 * f;
             float centerFilament = pow(max(f, 1e-4), 2.2);
             float baseMod = mix(0.78 + 0.22 * chevPano, 1.0, macroMix);
-            vec3 baseStream = uActiveMain * (0.62 + 0.24 * dLight) * cylCore * baseMod;
-            vec3 filamentLight = mix(uActiveMain, uActiveHot, 0.60) * centerFilament * (0.44 + 0.28 * chevron);
-            vec3 chevLight = mix(uActiveMain, uActiveHot, mix(0.84, 0.74, macroMix)) * chevron * (mix(0.68, 0.52, macroMix) + comet * 0.54);
-            vec3 cometLight = mix(uActiveMain, uActiveHot, 0.44 + 0.48 * cometTip) * (comet * 0.62 + cometTip * 0.52);
+            // In Bronze world ("朱砂衬底、金丝走脉"): outer core edges glow deep cinnabar red while centerline & chevrons blaze 24K gold!
+            vec3 bronzeRimTone = mix(vec3(0.98, 0.12, 0.06), uActiveMain, smoothstep(0.28, 0.76, f));
+            vec3 activeBaseTone = mix(uActiveMain, bronzeRimTone, uBronzeEngrave);
+            vec3 baseStream = activeBaseTone * (0.62 + 0.24 * dLight) * cylCore * baseMod;
+            vec3 filamentLight = mix(uActiveMain, uActiveHot, 0.64) * centerFilament * (0.48 + 0.30 * chevron);
+            vec3 chevLight = mix(uActiveMain, uActiveHot, mix(0.84, 0.74, macroMix)) * chevron * (mix(0.70, 0.54, macroMix) + comet * 0.54);
+            vec3 cometLight = mix(uActiveMain, uActiveHot, 0.44 + 0.48 * cometTip) * (comet * 0.64 + cometTip * 0.54);
             vec3 scanLight = uScanCol * scanBoost;
 
             // Calibrated HDR ceiling (1.48) hits bloom sweet-spot while vRegAtten protects facial/sacral detail
@@ -1671,7 +1675,7 @@ export class BodyRenderer {
       return mat;
     };
 
-    // 3) Directional Silk Glow Ribbon Envelope
+    // 3) Directional Silk Glow Ribbon Envelope (switches to NormalBlending Cinnabar Vermilion Lacquer Bed in Bronze world!)
     const makeGlowMat = (isFar) => {
       const mat = new THREE.ShaderMaterial({
         transparent: true,
@@ -1681,6 +1685,7 @@ export class BodyRenderer {
           uT: this.sharedUniforms.uT,
           uCycle: this.sharedUniforms.uCycle,
           uCamD: this.sharedUniforms.uCamD,
+          uBronzeEngrave: this.sharedUniforms.uBronzeEngrave,
           uActiveGlow: this.sharedUniforms.uActiveGlow,
           uActiveHot: this.sharedUniforms.uActiveHot,
           uFar: { value: isFar ? 1.0 : 0.0 },
@@ -1719,7 +1724,7 @@ export class BodyRenderer {
         `,
         fragmentShader: `
           precision highp float;
-          uniform float uT, uCycle, uCamD, uFar;
+          uniform float uT, uCycle, uCamD, uBronzeEngrave, uFar;
           uniform vec3 uActiveGlow, uActiveHot;
           varying float vGlobalU;
           varying float vArcLen;
@@ -1748,9 +1753,20 @@ export class BodyRenderer {
             float comet = flowWindow * tipMask * tailDecay;
             float cometTip = flowWindow * exp(-pow((distBehind - 0.008) / 0.022, 2.0));
 
+            if (uBronzeEngrave > 0.5) {
+              // NormalBlending Pure Cinnabar Vermilion Lacquer Sheath (#F5221D) -> masks bronze green underneath!
+              // 24K molten gold core renders cleanly on top (renderOrder 6.2 > 5.8) for unmistakable red-gold contrast!
+              float lacquerEdge = pow(max(f, 1e-4), 0.95);
+              vec3 cinnabar = mix(uActiveGlow, vec3(1.00, 0.26, 0.08), clamp(comet * 0.65 + chevron * 0.30, 0.0, 1.0));
+              cinnabar = mix(cinnabar, uActiveHot, clamp(cometTip * 0.42, 0.0, 1.0));
+              float lacAlpha = clamp((0.68 + chevron * 0.18 + comet * 0.20) * lacquerEdge * vRegAtten, 0.0, 0.94);
+              gl_FragColor = vec4(cinnabar, lacAlpha);
+              return;
+            }
+
             vec3 col = mix(uActiveGlow, uActiveHot, clamp(cometTip * 0.44 + chevron * 0.24, 0.0, 1.0));
             float envAtten = vRegAtten * vRegAtten;
-            // 1.6x boosted full-length saturated outer aura (amber / cinnabar flame / rose-gold) wrapping the gold core!
+            // 1.6x boosted full-length saturated outer aura (amber / rose-gold) wrapping the gold core!
             float alpha = (0.22 + chevron * mix(0.42, 0.30, macroMix) + comet * 0.34 + cometTip * 0.24) * softEdge * envAtten;
             if (uFar > 0.5) alpha *= 0.48;
 
@@ -1759,6 +1775,7 @@ export class BodyRenderer {
         `,
       });
       if (isFar) mat.depthFunc = THREE.GreaterDepth;
+      this.allGlowMaterials.push(mat);
       return mat;
     };
 
@@ -1944,7 +1961,7 @@ export class BodyRenderer {
 
         const mFront = new THREE.Mesh(coreGeo, matFront);
         const mFar = new THREE.Mesh(coreGeo, matFar);
-        mFront.renderOrder = 6;
+        mFront.renderOrder = 6.2;
         mFar.renderOrder = 5;
         coreFrontMeshes.push(mFront);
         coreFarMeshes.push(mFar);
@@ -1955,7 +1972,8 @@ export class BodyRenderer {
         );
         const gFront = new THREE.Mesh(glowGeo, makeGlowMat(false));
         const gFar = new THREE.Mesh(glowGeo, makeGlowMat(true));
-        gFront.renderOrder = 6.5;
+        // gFront draws right BEFORE mFront (5.8 < 6.2) so Bronze's NormalBlending cinnabar lacquer sits cleanly UNDER the 24K gold filament!
+        gFront.renderOrder = 5.8;
         gFar.renderOrder = 5.2;
         glowFarMeshes.push(gFar);
         activeOnlyGroup.add(gFar, gFront);
@@ -2390,6 +2408,15 @@ export class BodyRenderer {
     u.uFloorA.value.setRGB(...world.floorA);
     u.uFloorB.value.setRGB(...world.floorB);
     u.uBronzeEngrave.value = world.id === "bronze" ? 1.0 : 0.0;
+
+    // Switch outer glow envelope blending: NormalBlending pure cinnabar lacquer in Bronze; AdditiveBlending energy halo in Cyber & Quantum!
+    const targetGlowBlend = world.id === "bronze" ? THREE.NormalBlending : THREE.AdditiveBlending;
+    for (const gm of this.allGlowMaterials) {
+      if (gm.blending !== targetGlowBlend) {
+        gm.blending = targetGlowBlend;
+        gm.needsUpdate = true;
+      }
+    }
 
     // Switch body rendering pipelines (0 allocations!)
     this.cyberShellMesh.visible = world.id === "cyber";
